@@ -772,6 +772,7 @@
     "tests/test_research_privacy.py",
     "tests/test_research_backlog.py",
     "tests/test_research_backlog_retry.py",
+    "tests/test_research_write_up.py",
     "tests/test_research_digest.py",
     "tests/test_land_local_patches.py",
     "tests/test_idle_local_ai_edits.py",

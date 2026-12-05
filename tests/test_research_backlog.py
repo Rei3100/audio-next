@@ -32,7 +32,7 @@ def test_refill_adds_open_research_only_when_the_queue_runs_low(tmp_path, queue)
     backlog.add_topics(tmp_path, [f"Public topic number {index}" for index in range(6)])
     assert backlog.refill(queue, tmp_path, below=6, count=4) == 4
     jobs = queue.jobs()
-    assert [job["model"] for job in jobs] == ["general", "coder", "qwen4", "general"]
+    assert [job["model"] for job in jobs] == ["general", "coder", "general", "coder"]
     assert all(job["kind"] == "research" and job["engine"] == "strata-mcp" and job["model_fixed"]
                and job["explicitly_added"] and job["topic"].startswith("Public topic") for job in jobs)
     assert len({job["id"] for job in jobs}) == 4

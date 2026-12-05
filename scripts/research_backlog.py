@@ -32,7 +32,8 @@ MAX_TOPIC_CHARS = 300
 # Refill when fewer than this many jobs wait, adding up to REFILL_COUNT topics.
 REFILL_BELOW = 6
 REFILL_COUNT = 4
-MODELS = ("general", "coder", "qwen4")
+# Qwen4 runs at 16k context, which one topic's tool results overflow.
+MODELS = ("general", "coder")
 ANSWER_FORMAT = (
     "Return only JSON with these fields: summary (two to four sentences), findings (2 to 8 items, each an "
     "object with claim and sources, a list of the URLs you read with free__web_fetch in this run that "
