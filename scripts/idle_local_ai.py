@@ -13,7 +13,7 @@ Re-add a job with a new engine or model to measure it again; set "model_fixed": 
 on a model comparison so present-light mode never substitutes Ornith for it.
 When the queue runs low the runner adds open research topics from the backlog
 (scripts/research_backlog.py); passing answers are stored and propose the next topics. The first use of
-the queue adds the bundled non-research trials once. Research requires --add.
+the queue adds the bundled non-research trials once. Research requires --add. A job may carry a priority from 0 to 100 (default 50); lower numbers run earlier.
 A development job may carry "support" files (shown to the model read-only and written into
 the judge's copy, such as tests Claude wrote for the task) and "land" (a PR title and the
 tests to run); a passing change is kept for scripts/land_local_patches.py to turn into a PR.
@@ -274,6 +274,10 @@ def validate(job):
         value = job.get(key, default)
         if type(value) is not int or not 1 <= value <= maximum:
             raise ValueError(f"{key} must be a positive integer up to {maximum}")
+    if "priority" in job:
+        value = job["priority"]
+        if type(value) is not int or not 0 <= value <= 100:
+            raise ValueError("priority must be a whole number from 0 to 100")
     return {key: value for key, value in job.items() if key != "trial"}
 
 
@@ -304,8 +308,9 @@ class Queue:
     def jobs(self):
         with self.locked():
             # Earlier versions could seed research with no record of an explicit request.
-            return [job for job in self._initialise()
-                    if job["kind"] != "research" or job.get("explicitly_added") is True]
+            return sorted([job for job in self._initialise()
+                    if job["kind"] != "research" or job.get("explicitly_added") is True],
+                          key=lambda job: job.get("priority", 50))
 
     def _initialise(self):
         if self.path.is_file():
