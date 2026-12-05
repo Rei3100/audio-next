@@ -3,7 +3,8 @@
 The backlog and the findings live in development state next to the idle queue, never in the
 repository. Each topic becomes one research trial through Strata's MCP tool loop. A passing
 answer is appended to the findings file, and its follow-up topics join the backlog one level
-deeper, up to MAX_DEPTH, so finished research proposes the next research.
+deeper, up to MAX_DEPTH, so finished research proposes the next research. A failed trial
+returns its topic once to the front of the backlog, using the idle runner's attempt records.
 
     python scripts/research_backlog.py --add "topic" ["topic" ...]
     python scripts/research_backlog.py --status
@@ -24,6 +25,7 @@ from scripts import strata_ledger
 
 BACKLOG = "idle-local-ai-topics.json"
 FINDINGS = "idle-local-ai-findings.jsonl"
+RECORDS = "idle-local-ai-records.json"
 MAX_DEPTH = 3
 MAX_PENDING = 500
 MAX_TOPIC_CHARS = 300
@@ -57,10 +59,13 @@ def read_backlog(state):
     try:
         data = json.loads((state / BACKLOG).read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return {"pending": [], "done": [], "next_model": 0}
+        return {"pending": [], "done": [], "next_model": 0, "started": {}, "returned": [], "retried": []}
     data.setdefault("pending", [])
     data.setdefault("done", [])
     data.setdefault("next_model", 0)
+    data.setdefault("started", {})
+    data.setdefault("returned", [])
+    data.setdefault("retried", [])
     return data
 
 
@@ -98,8 +103,55 @@ def open_job(topic, depth, model, slug):
     }
 
 
+def return_failed(state) -> int:
+    """Return failed open-research topics once to the front of the backlog."""
+    try:
+        records = json.loads((state / RECORDS).read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, ValueError):
+        return 0
+    if not isinstance(records, list):
+        return 0
+
+    data = read_backlog(state)
+    started = data["started"]
+    returned = data["returned"]
+    retried = data["retried"]
+    returned_ids = set(returned)
+    retried_topics = set(retried)
+    new_pending = []
+
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        job_id = record.get("id")
+        if not isinstance(job_id, str) or job_id not in started or job_id in returned_ids:
+            continue
+        if record.get("status") != "FAIL" or record.get("requeued") is not False:
+            continue
+
+        returned_ids.add(job_id)
+        returned.append(job_id)
+
+        info = started[job_id]
+        topic = info.get("topic")
+        depth = info.get("depth", 0)
+        if not isinstance(topic, str):
+            continue
+        key = normal(topic)
+        if key not in retried_topics:
+            retried_topics.add(key)
+            retried.append(key)
+            new_pending.append({"topic": " ".join(topic.split()), "depth": depth, "origin": "retry"})
+
+    if new_pending:
+        data["pending"] = new_pending + data["pending"]
+    write_backlog(state, data)
+    return len(new_pending)
+
+
 def refill(queue, state, *, below=REFILL_BELOW, count=REFILL_COUNT):
     """Add open research topics to the queue when it runs low; return how many were added."""
+    return_failed(state)
     data = read_backlog(state)
     if not data["pending"] or len(queue.jobs()) >= below:
         return 0
@@ -112,7 +164,9 @@ def refill(queue, state, *, below=REFILL_BELOW, count=REFILL_COUNT):
         data["next_model"] += 1
         slug = f"{len(data['done']):05d}"
         data["done"].append(normal(item["topic"]))
-        jobs.append(open_job(item["topic"], item.get("depth", 0), model, slug))
+        job = open_job(item["topic"], item.get("depth", 0), model, slug)
+        jobs.append(job)
+        data["started"][job["id"]] = {"topic": item["topic"], "depth": item.get("depth", 0)}
     if jobs:
         queue.add(jobs)
     write_backlog(state, data)
