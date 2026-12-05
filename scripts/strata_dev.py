@@ -447,8 +447,28 @@ def prepared_profile(home, model, profile):
         saved = json.loads((state / 'profiles' / f'{name}.json').read_text(encoding='utf-8'))
         cfg = json.loads(source.read_text(encoding='utf-8'))
         args = cfg['args']
-        native = args[args.index('--native') + 1]
         overrides = saved['overrides']
+
+        if '--model' in args and '--native' not in args:
+            model_arg = args[args.index('--model') + 1]
+            max_ctx = args[args.index('--max-ctx') + 1] if '--max-ctx' in args else None
+            kv = args[args.index('--kv') + 1] if '--kv' in args else None
+            host = overrides.get('host', cfg.get('host'))
+            port = overrides.get('port', cfg.get('port'))
+            parallel = overrides.get('parallel', cfg.get('parallel'))
+            drafting = cfg.get('drafting')
+            matches = (Path(saved['source_config']).resolve() == source.resolve()
+                       and not set(overrides) - {'host', 'parallel', 'port'}
+                       and host == '127.0.0.1'
+                       and (port == PORT or str(port) == str(PORT))
+                       and (parallel is None or parallel == 1 or str(parallel) == '1')
+                       and Path(model_arg).resolve() == model.resolve()
+                       and max_ctx == str(CONTEXT_TOKENS[wanted['context']])
+                       and kv == wanted['kv']
+                       and drafting == ('on' if wanted['mtp'] == 'on' else 'off'))
+            return name if matches else None
+
+        native = args[args.index('--native') + 1]
         effective = {key: overrides.get(key, cfg.get(key)) for key in ('host', 'parallel', 'port')}
         matches = (Path(saved['source_config']).resolve() == source.resolve()
                    and not set(overrides) - {'host', 'parallel', 'port'}
