@@ -72,7 +72,7 @@ if __package__ in (None, ""):
 
 from scripts import away_apps, dev_launch, devenv_vars, gpu_run, local_agent, pc_state, product_checks
 from scripts import research_backlog, strata_ledger, strata_mcp_research
-from scripts.idle_local_ai_checks import JUDGE_UNKNOWN, LATEST_VERSION_APIS, latest_version
+from scripts.idle_local_ai_checks import JUDGE_UNKNOWN, LATEST_VERSION_APIS, answer_json, latest_version
 from scripts.dev_quiet_mode import GPUDeferred, require_gpu_allowed
 from scripts.gpu_lease import WindowsMutexLease
 from scripts.storage_tiers import Lock
@@ -1509,8 +1509,9 @@ def model_worker(work):
 
 
 def _is_json_object(text):
+    """Whether the answer already holds a JSON object, as the research check reads it (code fences included)."""
     try:
-        return isinstance(json.loads(text), dict)
+        return isinstance(answer_json(text), dict)
     except (ValueError, TypeError):
         return False
 

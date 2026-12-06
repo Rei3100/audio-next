@@ -118,3 +118,8 @@ def test_a_reply_without_an_answer_gets_one_write_up_from_the_pages_read(worker)
 def test_a_json_answer_needs_no_write_up(worker):
     code, receipt, _ = worker(json.dumps(ANSWER))
     assert code == 0 and len(worker.calls) == 1 and "write_up" not in receipt
+
+
+def test_a_fenced_json_answer_needs_no_write_up(worker):
+    code, receipt, _ = worker("Here is the answer.\n```json\n" + json.dumps(ANSWER) + "\n```")
+    assert code == 0 and len(worker.calls) == 1 and "write_up" not in receipt
