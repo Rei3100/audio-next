@@ -72,7 +72,7 @@ if __package__ in (None, ""):
 
 from scripts import away_apps, dev_launch, devenv_vars, gpu_run, local_agent, pc_state, product_checks
 from scripts import research_backlog, strata_ledger, strata_mcp_research
-from scripts.idle_local_ai_checks import JUDGE_UNKNOWN, LATEST_VERSION_APIS, latest_version
+from scripts.idle_local_ai_checks import JUDGE_UNKNOWN, LATEST_VERSION_APIS, answer_json, latest_version
 from scripts.dev_quiet_mode import GPUDeferred, require_gpu_allowed
 from scripts.gpu_lease import WindowsMutexLease
 from scripts.storage_tiers import Lock
@@ -1421,6 +1421,23 @@ def model_worker(work):
                 receipt.update(strata_mcp_research.research_trace(choice["message"].get("strata_mcp"), local_paths))
                 if blocked := strata_mcp_research.blocked_reason(work):
                     receipt["reason"] = blocked
+                if (not receipt.get("reason") and job.get("topic")
+                        and not _is_json_object(answer)
+                        and (pages := strata_mcp_research.fetched_pages(
+                            choice["message"].get("strata_mcp")))):
+                    urls = [url for url, _ in pages]
+                    write_up_reply = complete(url, strata_mcp_research.write_up_messages(
+                        bundle["prompt"], pages, bundle.get("answer_format", "")),
+                        strata_mcp_research.open_answer_schema(urls),
+                        max_tokens=job.get("max_tokens", 2048), extra=dict(extra))
+                    choice = ((write_up_reply.raw or {}).get("choices") or [{}])[0]
+                    answer = write_up_reply.text
+                    first_usage = reply.usage or {}
+                    second_usage = write_up_reply.usage or {}
+                    write_up_reply.usage = {"total_tokens": (first_usage.get("total_tokens") or 0)
+                                            + (second_usage.get("total_tokens") or 0)}
+                    reply = write_up_reply
+                    receipt["write_up"] = True
                 answer = strata_mcp_research.redact_reply(answer, local_paths)
                 raw = answer.encode("utf-8", errors="replace")
                 output_too_large |= len(raw) > RAW_OUTPUT_LIMIT
@@ -1489,6 +1506,14 @@ def model_worker(work):
     if "reason" in receipt:
         json_write(metadata, receipt)
     return 0
+
+
+def _is_json_object(text):
+    """Whether the answer already holds a JSON object, as the research check reads it (code fences included)."""
+    try:
+        return isinstance(answer_json(text), dict)
+    except (ValueError, TypeError):
+        return False
 
 
 def bounded_schema_text(text):
