@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodingEdits, selectionValue, showValues, tagDifferences, type TagSnapshot } from './tagEdits'
+import { encodingEdits, selectionValue, showValues, tagDifferences, type TagSnapshot } from '@/lib/tag-edits'
 
 function track(id: number, observed: string[], override?: string[]): TagSnapshot {
   return {

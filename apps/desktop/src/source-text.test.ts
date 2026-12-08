@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 // Japanese text written through a non-UTF-8 path turns into runs of '?'.
-const sources = import.meta.glob<string>(['./*.ts', './*.tsx', './*.css', '!./*.test.ts'],
+const sources = import.meta.glob<string>(['./**/*.ts', './**/*.tsx', './**/*.css', '!./**/*.test.ts'],
   { query: '?raw', import: 'default', eager: true })
 
 describe('source text', () => {

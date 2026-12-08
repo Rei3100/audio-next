@@ -2,9 +2,9 @@ import { ListMusic, Pause, Play, SkipBack, SkipForward, Volume2, X } from 'lucid
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { desktop, type PlaybackState, type TrackRow } from './api'
-import { duration } from './format'
-import { Cover } from './Listening'
+import { desktop, type PlaybackState, type TrackRow } from '@/lib/api'
+import { duration } from '@/lib/format'
+import { Cover } from '@/pages/library/listening'
 
 interface TransportProps {
   state: PlaybackState | null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listeningStatus, listeningTime, queueMovement } from './listeningDisplay'
+import { listeningStatus, listeningTime, queueMovement } from '@/lib/listening-display'
 
 describe('listening and queue display', () => {
   it('keeps skipping and counting visible independently', () => {

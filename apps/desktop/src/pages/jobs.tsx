@@ -1,9 +1,9 @@
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { duration } from './format'
-import { extraction, poll, type Job, type JobEvent, type JobState } from './extractionApi'
-import './extraction.css'
+import { duration } from '@/lib/format'
+import { extraction, poll, type Job, type JobEvent, type JobState } from '@/lib/extraction-api'
+import '../extraction.css'
 
 const labels: Record<JobState, string> = {
   queued: '待機', running: '実行中', stop_requested: '停止を要求中', stopped: '停止済み',

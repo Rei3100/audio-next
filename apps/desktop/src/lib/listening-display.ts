@@ -1,4 +1,4 @@
-import type { Listen } from './api'
+import type { Listen } from '@/lib/api'
 
 export function listeningTime(value: number | null): string {
   return value === null ? '記録なし' : new Date(value).toLocaleString('ja-JP')

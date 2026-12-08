@@ -220,8 +220,7 @@ small { font-size: 11.5px; }
   gap: 8px; align-items: center; padding: 4px 16px; border-top: 1px solid var(--line);
 }
 .listening-rows > li { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
-.workspace[hidden], .library-workspace[hidden], .tags-workspace* { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent; }
-[hidden] { display: none; }
+.workspace[hidden], .library-workspace[hidden], .tags-workspace[hidden] { display: none; }
 .tags-screen { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .tags-tabs { align-self: flex-start; margin: 10px 16px; }
 .tags-body { flex: 1; min-height: 0; overflow: auto; }

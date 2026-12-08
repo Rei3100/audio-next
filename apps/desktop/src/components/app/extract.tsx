@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { TrackRow } from './api'
-import { audioFormat, duration } from './format'
-import { extraction, poll, type ExtractionResult } from './extractionApi'
+import type { TrackRow } from '@/lib/api'
+import { audioFormat, duration } from '@/lib/format'
+import { extraction, poll, type ExtractionResult } from '@/lib/extraction-api'
 
 const presets = ['ボーカルだけ', 'ベースとギター', 'ドラムだけ', '音楽だけ', '雨の音を除く']
 

@@ -1,6 +1,6 @@
 import { Virtualizer } from '@tanstack/react-virtual'
 import { describe, expect, it } from 'vitest'
-import { PAGE_SIZE, ROW_HEIGHT, trackWindowOptions, windowOffsets } from './trackWindow'
+import { PAGE_SIZE, ROW_HEIGHT, trackWindowOptions, windowOffsets } from '@/lib/track-window'
 
 function virtualWindow(offset: number, count = 12_000) {
   const virtual = new Virtualizer<HTMLDivElement, HTMLDivElement>({

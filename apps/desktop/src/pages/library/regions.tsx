@@ -2,8 +2,8 @@ import { Play } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { desktop, type SavedRegion } from './api'
-import { timecode } from './format'
+import { desktop, type SavedRegion } from '@/lib/api'
+import { timecode } from '@/lib/format'
 
 function sampleAt(time: string, sampleRate: number) {
   const match = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(time.trim())

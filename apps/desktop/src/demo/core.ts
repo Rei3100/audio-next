@@ -1,9 +1,9 @@
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
-import type { ImportSource, LibraryGroup, LibraryView, PlaybackState, TrackDetails, TrackRow } from '../api'
-import type { Job } from '../extractionApi'
-import type { TagSnapshot } from '../tagEdits'
-import { albums } from './fixtures'
+import type { ImportSource, LibraryGroup, LibraryView, PlaybackState, TrackDetails, TrackRow } from '@/lib/api'
+import type { Job } from '@/lib/extraction-api'
+import type { TagSnapshot } from '@/lib/tag-edits'
+import { albums } from '@/demo/fixtures'
 
 const tracks: TrackRow[] = albums.flatMap((album, a) => album.titles.map((title, i) => ({
   id: a * 100 + i + 1,

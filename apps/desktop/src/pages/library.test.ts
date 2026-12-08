@@ -2,8 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { invoke } from '@tauri-apps/api/core'
-import { desktop, type LibraryView } from './api'
-import { Library } from './Library'
+import { desktop, type LibraryView } from '@/lib/api'
+import { Library } from '@/pages/library'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }))
 

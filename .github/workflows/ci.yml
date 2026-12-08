@@ -115,6 +115,8 @@ jobs:
           persist-credentials: false
       - run: npm ci
         working-directory: apps/desktop
+      - run: npm run lint
+        working-directory: apps/desktop
       - run: npm run build
         working-directory: apps/desktop
       - run: npm test

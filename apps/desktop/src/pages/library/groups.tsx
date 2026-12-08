@@ -1,9 +1,9 @@
 import { Archive, Folder, MicVocal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { desktop, type LibraryGroup, type LibraryView, type SourceGroup } from './api'
-import { Cover } from './Listening'
-import { PAGE_SIZE, pageOffset, windowOffsets } from './trackWindow'
+import { desktop, type LibraryGroup, type LibraryView, type SourceGroup } from '@/lib/api'
+import { Cover } from '@/pages/library/listening'
+import { PAGE_SIZE, pageOffset, windowOffsets } from '@/lib/track-window'
 
 export function SourceGroups({ choose }: { choose: (view: LibraryView) => void }) {
   const [groups, setGroups] = useState<SourceGroup[] | null>(null)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ImportCandidate } from './api'
-import { defaultSelection, selectedIds, toggleSelection } from './importSelection'
+import type { ImportCandidate } from '@/lib/api'
+import { defaultSelection, selectedIds, toggleSelection } from '@/lib/import-selection'
 
 const [fresh, sameName, identical, unreadable, registered, nextSource] = [
   { id: 0, classification: 'new' },

@@ -1,8 +1,8 @@
 import { Music } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { desktop, type ListeningSummary } from './api'
-import { duration } from './format'
-import { listeningStatus, listeningTime } from './listeningDisplay'
+import { desktop, type ListeningSummary } from '@/lib/api'
+import { duration } from '@/lib/format'
+import { listeningStatus, listeningTime } from '@/lib/listening-display'
 
 export function useListening(trackId: number | null, revision: number) {
   const [value, setValue] = useState<{ id: number; summary?: ListeningSummary; error?: string } | null>(null)

@@ -1,8 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { isReportShortcut, TesterTools } from './TesterTools'
-import product from '../../../product.json'
+import { isReportShortcut, TesterTools } from '@/components/app/tester-tools'
+import product from '../../../../../product.json'
 
 it('opens a report on Ctrl+Shift+B without consuming composition or other shortcuts', () => {
   const shortcut = { code: 'KeyB', ctrlKey: true, shiftKey: true, altKey: false,

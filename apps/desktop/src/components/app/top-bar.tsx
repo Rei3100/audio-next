@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import product from '../../../../../product.json'
-import { Logo } from './logo'
+import { Logo } from '@/components/app/logo'
 
 export type Screen = 'library' | 'now' | 'import' | 'tags' | 'jobs'
 

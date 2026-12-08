@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
-import { encodingEdits, selectionValue, showValues, tagDifferences, type Edit, type EncodingSelections, type TagChange, type TagSnapshot } from './tagEdits'
+import { encodingEdits, selectionValue, showValues, tagDifferences, type Edit, type EncodingSelections, type TagChange, type TagSnapshot } from '@/lib/tag-edits'
 
 const fields: Record<string, string> = {
   title: 'タイトル', artist: 'アーティスト', artists: '参加アーティスト', album_artist: 'アルバムアーティスト',

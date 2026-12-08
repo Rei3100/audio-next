@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useEffect, useRef, useState } from 'react'
-import product from '../../../product.json'
+import product from '../../../../../product.json'
 
 interface BuildInfo {
   displayName: string

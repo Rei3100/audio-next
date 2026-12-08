@@ -1,4 +1,4 @@
-import type { ImportCandidate } from './api'
+import type { ImportCandidate } from '@/lib/api'
 
 type Choice = Pick<ImportCandidate, 'id' | 'classification'>
 

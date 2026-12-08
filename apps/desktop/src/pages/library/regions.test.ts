@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { regionBounds } from './Regions'
+import { regionBounds } from '@/pages/library/regions'
 
 test('times become the samples of a span inside the track', () => {
   expect(regionBounds('0:01', '1:02.5', 96_000, 10_000_000)).toEqual({ startSample: 96_000, endSample: 6_000_000 })

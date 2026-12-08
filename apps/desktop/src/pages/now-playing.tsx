@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { desktop, type PlaybackState, type TrackRow } from './api'
-import { Cover, useListening } from './Listening'
-import { listeningTime, queueMovement } from './listeningDisplay'
-import { PAGE_SIZE } from './trackWindow'
+import { desktop, type PlaybackState, type TrackRow } from '@/lib/api'
+import { Cover, useListening } from '@/pages/library/listening'
+import { listeningTime, queueMovement } from '@/lib/listening-display'
+import { PAGE_SIZE } from '@/lib/track-window'
 
 export function NowPlaying({ state, track, revision, busy, remove, move }: {
   state: PlaybackState | null

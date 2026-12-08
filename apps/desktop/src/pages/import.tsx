@@ -1,9 +1,9 @@
 import { FilePlus, FolderPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import type { Classification, ImportCandidate, ImportSource, Registration } from './api'
-import { audioFormat, duration } from './format'
-import { canRegister, selectedIds } from './importSelection'
+import type { Classification, ImportCandidate, ImportSource, Registration } from '@/lib/api'
+import { audioFormat, duration } from '@/lib/format'
+import { canRegister, selectedIds } from '@/lib/import-selection'
 
 export type SourceEntry = ImportSource & { key: string }
 type Filter = 'all' | 'same_name' | 'identical' | 'unreadable'
