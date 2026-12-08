@@ -1,62 +1,137 @@
-# Engineering Entry (working name: audio-next)
+# AGENTS.md
 
-The product name is not decided. `audio-next` is the working name of the repository and folder; the display name is read from `product.json`, and `docs/dev/RENAMING.md` describes a later rename.
+## Project
 
-## 1. Purpose
+- audio-next is one Windows application for everything its owner does with audio: playing and managing a library,
+  editing, tags and artwork, listening history, discovery, acquisition, restoration, separation and extraction,
+  comparing versions and building new listening versions.
+- The aim is the strongest such software today's technology and research allow. Quality, speed, lightness and ease of
+  use are pursued together, measured in the owner's time and in the load on the whole PC.
+- Integration means that no information, re-entry, waiting or file hand-off is lost between two activities.
+- The name is not decided. `audio-next` is the working name, and the display name is read from `product.json`.
+- `docs/PRODUCT.md` lists the capabilities and their order. `ARCHITECTURE.md` describes the parts and the technology.
+  `docs/adr/` keeps the decisions. What a developer needs beyond that is in the code, this file and the skills.
+- How the software is made follows nyosegawa's repositories (speech.cpp, asist, hukikae): development, repository
+  layout, pull requests, skills, design and interface. When a choice has no answer here, take theirs; where they have
+  none, take the official documentation. When they change, change too. What the software is for follows the owner.
+- Read the relevant implementation and its test before changing behavior.
 
-One local Windows application in which the owner can do every audio-related activity: play and manage a music library, edit waveforms, tag and choose artwork, keep listening history and discover music, acquire, upsample and restore, separate and extract wanted sound (including unreleased music from finished video), compare versions and parts, and build new listening versions. The aim is the strongest such software that today's technology, architecture and research allow. More capabilities are welcome; integration means that no information, re-entry, waiting or file hand-off is lost between them. The owner states purposes and ideas; technology, architecture, order, UI and ordinary improvements are decided by the developing agents, including useful features nobody asked for.
+## Working with the owner
 
-## 2. Product promises
+- Talk in Japanese, in plain, complete sentences. Code, documents, commits and pull requests are English.
+- When the owner talks, asks or complains, answer and start nothing. When the owner hands over work ("開発を進めて"),
+  carry it to the end without questions or choices: what to build next, technology, design, merging and local
+  deployment are the agent's to decide.
+- Propose and build useful features nobody asked for. The owner states purposes and ideas.
+- Continue with the next product work in `docs/PRODUCT.md` and the open issues. Work on the development environment
+  only when it stopped product work, and only as far as it did.
+- Never wait for one particular AI. Hand work to local AI, then Codex, then Claude, whichever suits it and is
+  available, and record the one that did it.
+- No plan or check requires the owner to listen or look. When their look would change a decision, show the result and
+  go on with the rest.
+- Report what got better for the owner, what is still wrong and what comes next.
 
-- Original files are never modified. Derived results keep their provenance and recoverable revisions; newer is not automatically better, and nothing replaces a result silently.
-- Audio and personal data stay on this machine. Audio is never sent to an external analysis, judging or separation service. Each external lookup or download uses a separate, visible permission.
-- Work, song, recording, release, file and derived version are different identities. A title, tag or fingerprint match alone never merges or deletes material.
-- Represent UNKNOWN, ABSENT, HELD and INVALID separately. Keep the selected version, accepted audio and its recoverable history available alongside newer results.
-- Process only media within the user's request. Resume recorded requests after restart and preserve the local/offline path.
-- Listening is not interrupted by work: heavy processing runs beside playback, and results wait until they are wanted.
-- The owner's own preferences are learned for the owner and never become defaults that rewrite another user's library.
-- Quality, speed, lightness and ease of use are pursued together; performance is measured in the user's time and in the load on the whole PC, not only in compute time.
+## Product promises
 
-## 3. Wanted sound from finished media
+- Original files are never modified. Derived results keep their provenance and can be taken back to. Nothing replaces
+  a result silently, and newer is not better by itself.
+- Audio and personal data stay on this machine. Each external lookup or download has a separate, visible permission.
+- Work, song, recording, release, file and derived version are different identities. A title, tag or fingerprint match
+  alone never merges or deletes anything.
+- UNKNOWN, ABSENT, HELD and INVALID are separate states.
+- Only media within the user's request is processed. A recorded request resumes after a restart, and everything local
+  works offline.
+- Listening is not interrupted: heavy work runs beside playback, and its result waits until it is wanted.
+- The owner's preferences never become another user's defaults.
 
-- Finished-video BGM extraction and its evaluation use the finished 2ch stereo mix. The extraction route excludes surround channels, M&E and centre-channel extraction.
-- A single episode and occurrence must work independently of repetition and official references. Preserve wanted singing and choir. Released music is an identity and redundancy decision (`docs/PRODUCT.md` §5).
-- A matching fragment supports only its own verified span. Reserve EXACT for a verified whole span and preserve unknown wanted material.
-- In normal use the product chooses and runs the extraction route autonomously, including offline operation with installed models.
-- Give a cue a song-like provisional title in the manner of the work's official titles, using the observed scene and the music. Keep observation apart from inference. Sound alone never invents a scene event. A verified official title takes precedence and a revision applies to all occurrences of the same musical identity.
+### Extraction from finished media
 
-## 4. Where things are
+- It works on the finished 2ch stereo mix. Surround channels, M&E and centre-channel extraction are not used.
+- A single occurrence in a single episode is enough: repetition and official references help but are not needed.
+- Wanted singing and choir are preserved. Whether released music is extracted is in `docs/PRODUCT.md` section 5.
+- A matching fragment is evidence for its own span only. EXACT is for a verified whole span.
+- The product chooses and runs the route by itself, offline with the installed models.
+- A cue gets a song-like provisional title in the manner of the work's official titles, from the observed scene and
+  the music. Sound alone never invents a scene. A verified official title takes over for every occurrence.
 
-Authority: the running implementation, then this repository's documents, then reproducible Evidence, then private notes.
+## Architecture
 
-- Product capabilities and their order → `docs/PRODUCT.md`
-- Architecture and technology decisions → `ARCHITECTURE.md`
-- CI, review and publication → `docs/dev/CI.md`, `gates/README.md`
-- State and deployment → `docs/dev/DATA_LIFECYCLE.md`
-- Development procedure, delegation and stop conditions → `.agents/skills/dev-loop/SKILL.md`
+Keep these boundaries explicit: code does not reach past its module for an operation that belongs to another one.
 
-Private material lives outside the repository and is named only by environment variable: `DEVENV_PRIVATE_ROOT`, formerly `LSS_PRIVATE_ROOT`, which the gates still read (notes, progress, research briefs, archive). The resume entry is `env-build/PROGRESS.md` under it.
+- `apps/desktop/src/` is the interface, React in WebView2. It sends intents and shows the state it receives. PCM,
+  whole library lists and raw waveforms never cross into it.
+- `apps/desktop/src-tauri/` is the Tauri shell: the commands and events between the interface and the crates.
+- `crates/an-core/` owns the catalogue, jobs and files, and is the only writer of the database.
+- `crates/an-playback/` decodes and plays. Its render thread only copies from filled buffers.
+- `crates/an-tags/` reads tags and artwork and writes exports.
+- `workers/separation/` is the Python inference worker, a process of its own that speaks JSON Lines. stdout carries
+  the protocol and nothing else. Its crash never stops playback, and it takes the GPU lease for one model run.
+- `gates/` checks what leaves this machine and what is installed on it. `scripts/` holds development tools.
 
-## 5. Development flow
+## Code
 
-- Use the applicable S0–S6 stage in the private construction plan. Product capability work starts at S5. Select the usable capability before breaking it into drafting and verification tasks.
-- One unit of work has one purpose, its own worktree and branch, a falsifiable check, an independent review by the engine that did not write it, and a short record (Checked / Not checked / Rollback / Implementation engines).
-- Verification is the smallest set that can change the next action. What cannot be measured is recorded as UNRESOLVED; no plan or hand-off requires listening.
-- Add a tool, gate or document only when an observed problem needs it, with the problem, the reason it is needed now and its end condition written first.
-- Code, Evidence and internal docs are English. Chat with the owner is Japanese.
+- Do not add fallback behavior. Fail loudly, with an error that names what failed and what to do.
+- Fix a defect where its cause is, in a form in which it cannot happen again, not with a guard for the one case.
+- Persist each fact in one authoritative place and derive the rest from it.
+- Extract code only for a coherent responsibility, and share an abstraction only after two implementations need it.
+- A file approaching 500 lines calls for a review of its responsibilities.
+- Pin every download: a model by revision and hash, a package by its lock file, an action by its commit.
+- Remove what is no longer used in the change that stops using it.
 
-## 6. What this repository never contains
+## Comments
 
-Source audio or video, model weights, Evidence payloads, state, private paths, account names, e-mail addresses, cookie or credential locations, or the titles of works in the private test material. `gates/public_guard.py` checks each candidate. New paths require content, rights and privacy review under `.publish-allow.json`. The owner authorizes publication.
+- Write comments in English, in full sentences and the present tense.
+- Say only what the code cannot: a constraint, a quirk and the failure it causes, a measured value with its condition,
+  or why the simpler way was rejected. No history, TODOs, tickets or conversations.
 
-## 7. Delegated operations
+## Tests
 
-Schedule integration of the agent's own pull request and deploy locally with rollback only through the applicable gates and permissions. Integration, deployment and the catalogue's selected version are separate decisions.
+- A failing test points to a defect. A test does not fail on a deliberate change of wording, a name or a configured
+  value, and does not only assert that something exists.
+- Add or update the test of a behavior that changes, and run what the change touches before committing.
+- What was not or cannot be checked is said in the pull request.
 
-## 8. Machine manners
+## Decisions
 
-Never pop windows over the owner's desktop: background jobs run hidden, UI checks run on a hidden desktop, GPU jobs take the shared GPU lease. Discover live paths before modifying anything.
+- `docs/adr/` has one file per decision the code cannot show, named by what it decides. The names are the index.
+- Before changing a behavior, read the records whose names cover it. A record that no longer holds is rewritten in the
+  same pull request (`adr` skill). Nothing else names a record.
 
-## 9. Report
+## Workflow
 
-Short: what got better for the owner, before/after on a named population, change identities (commit, executable, Evidence path), what is still wrong, what comes next.
+### Build and test
+
+| A change to | Runs |
+|---|---|
+| `apps/desktop/src/` | `npm run build` and `npm test` in `apps/desktop` |
+| `crates/`, `apps/desktop/src-tauri/` | `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| `workers/separation/` | `python -m pytest -q` in that folder |
+| `gates/` | `python -B -m pytest -q tests/gates` |
+
+- Nothing opens a window over the owner's desktop. Background jobs run hidden, interface checks run headless or on a
+  hidden desktop, and GPU jobs take the shared lease. Light work runs while the owner uses the PC, heavy work when they
+  are away.
+- Wait for a background job by its notification, not by polling.
+
+### Pull requests
+
+- Never commit on main. Every change reaches main through a pull request of one coherent unit (`pull-request` skill).
+- The agent merges its own pull request with a squash once CI passes, and deploys locally through the deployment gate.
+- A small defect found during other work is fixed in the next pull request, not left for later.
+
+### What never enters the repository
+
+- It is public. It holds no source audio or video, model weights, application state, private paths, account names,
+  e-mail addresses, credentials or their locations, or titles of works in the private test material.
+- `gates/public_guard.py` checks every commit, and everything sent to GitHub goes through `gated-gh.cmd`. A new path is
+  read for content, rights and privacy before it is added to `.publish-allow.json`.
+- Never read, print or commit secrets, cookies or tokens.
+
+## Skills
+
+Skills live in `.agents/skills/`, and `.claude/skills/` points to them. Whenever a task matches one, use it.
+
+- `pull-request`: starting a change, committing, opening a pull request, its review and CI, merging and cleaning up.
+- `adr`: a decision settled, an approach turned down for good, or tidying `docs/adr/`.
+- `release`: building, installing or rolling back the application on this machine.
+- `local-draft`: handing work to the local AI.

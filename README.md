@@ -19,11 +19,11 @@ See the [product capability map](docs/PRODUCT.md) for the status of each feature
 - `.claude/` holds Claude settings and skill entry points.
 - `.codex/` holds Codex settings, hooks, and rules.
 - `.githooks/` holds the repository's Git hook entry points.
-- `.github/` holds GitHub workflows and CI configuration.
+- `.github/` holds the CI workflow.
 - `apps/` holds the Tauri and React desktop application.
 - `crates/` holds the Rust core and related workspace crates.
 - `docs/` holds product, development, and decision documentation.
-- `gates/` holds the publication, review, and local deployment checks.
+- `gates/` holds the publication and local deployment checks.
 - `scripts/` holds CI and local development tooling.
 - `tests/` holds repository, gate, and acceptance tests.
 - `workers/` holds the Python separation worker and its dependencies.
@@ -57,15 +57,9 @@ python -m pip install ".[test]"
 python -m pytest -q
 ```
 
-To run the full Windows CI jobs from the repository root, use
-`python scripts/product_checks.py run --job worker` and then
-`python scripts/product_checks.py run --job windows`. See the
-[product checks configuration](.github/product-checks.json) and [CI guide](docs/dev/CI.md).
-
 ## Development rules
 
-Start with [AGENTS.md](AGENTS.md). The [development guides](docs/dev/) explain
-the local workflow and the [skills](.agents/skills/) give procedures for common tasks.
+[AGENTS.md](AGENTS.md) holds the rules and [the skills](.agents/skills/) hold the procedures.
 
 ## Rights
 
