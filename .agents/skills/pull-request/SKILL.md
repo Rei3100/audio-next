@@ -24,7 +24,7 @@ AGENTS.md's [Pull requests](../../../AGENTS.md#pull-requests) holds the rules. T
 
 ## 3. Open the pull request
 
-Set `DEVENV_REPO_ROOT` to the worktree and `DEVENV_AGENT_BRANCH` to its branch, then run
+Set `LSS_REPO_ROOT` to the worktree and `LSS_AGENT_BRANCH` to its branch, then run
 `C:\ProgramData\DevEnv\gates\gated-gh.cmd push` and
 `gated-gh.cmd pr-create --title "<one sentence>" --body-file <file>`. The body says what changed and why, any behavior
 that changes for the owner, what was checked and what was not.
