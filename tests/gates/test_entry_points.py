@@ -872,7 +872,7 @@ def test_new_operations_refuse_wrong_repository(publication, operation, field):
     assert not any(argv[0] == "gh" for argv, _ in calls)
 
 
-@pytest.mark.parametrize("data", [b"a" * (1024 * 1024 + 1), b"\xff", b" \n"])
+@pytest.mark.parametrize("data", [b"a" * (1024 * 1024 + 1), b"\xff", b" \n"], ids=["too-long", "not-utf8", "blank"])
 def test_new_body_paths_fail_closed_on_invalid_files(publication, tmp_path, data):
     runner, calls, _ = publication
     path = tmp_path / "body.txt"
