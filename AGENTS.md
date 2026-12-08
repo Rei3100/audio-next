@@ -136,4 +136,4 @@ Skills live in `.agents/skills/`, and `.claude/skills/` points to them. Whenever
 - `pull-request`: starting a change, committing, opening a pull request, its review and CI, merging and cleaning up.
 - `adr`: a decision settled, an approach turned down for good, or tidying `docs/adr/`.
 - `release`: building, installing or rolling back the application on this machine.
-- `local-draft`: handing work to the local AI.
+- `worktree-delegation`: handing part of the work to the local AI or another agent, and taking the result back.
