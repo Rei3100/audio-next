@@ -69,5 +69,7 @@ Developer hypotheses (to be measured): the technology choices in the table, the 
 - A program usage made only of a released recording is that recording, however the program edited it: a section, shortened, cut and rejoined, looped, faded or reordered. The product identifies it, records which parts of the release were used, and reports it as released and not extracted.
 - Material the release does not contain keeps its extraction value: program-only intros, outros and bridges, partial replacements, altered mixes, versions with a part muted or added, reprises, vocal variants, alternate performances, layered unreleased cues and any unresolved region.
 - A shared motif with a changed arrangement is related, not the same recording. A partial match is a fact about its own span only.
+- A second piece mixed into a cue spoils it more than a trace of dialogue does.
+- The owner's own earlier extractions may serve as references. They are not the truth to match.
 - Two pieces sounding at once, or a crossfade or medley from one into another, are two musical identities, never one cue.
 - Repetition within a program fixes a cue's extent and where to extract it from; it is not evidence that the recording is wanted music.

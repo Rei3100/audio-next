@@ -25,6 +25,13 @@
 - Propose and build useful features nobody asked for. The owner states purposes and ideas.
 - Continue with the next product work in `docs/PRODUCT.md` and the open issues. Work on the development environment
   only when it stopped product work, and only as far as it did.
+- The owner also gathers ideas elsewhere and hands them over as a document. Compare it with `docs/PRODUCT.md` and the
+  issues, put what is new where it belongs, and decide what it leaves open. The document itself stays private.
+- What the owner has settled stays settled: it is not asked again, and one failure does not reopen it.
+- Notice new technology without being told. Before building on a tool, a model or a technique, check whether it has
+  changed or a better one exists, and change over when a short try on the real work shows it is better.
+- Do not stop with work left, at a report or a wait. Codex's allowance may be used up; pace Claude's so that it does not
+  run out in the middle of work, and leave briefs for the local AI before the owner goes or the allowance ends.
 - Never wait for one particular AI. Hand work to local AI, then Codex, then Claude, whichever suits it and is
   available, and record the one that did it.
 - No plan or check requires the owner to listen or look. When their look would change a decision, show the result and
