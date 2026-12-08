@@ -1,4 +1,6 @@
+import { Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { duration } from './format'
 import { extraction, poll, type Job, type JobEvent, type JobState } from './extractionApi'
 import './extraction.css'
@@ -60,14 +62,14 @@ export function JobsScreen({ initialId }: { initialId: number | null }) {
   }
 
   return <section className="jobs-screen" data-testid="jobs-screen">
-    <header className="topbar">
-      <h1>処理</h1>
-      <span className="secondary">実行中 {count(groups[0].states)} · 待機 {count(['queued'])} · 要確認 {count(['resumable'])}</span>
+    <header className="flex min-h-14 items-center gap-3 border-b px-4">
+      <h1 className="text-xl font-extrabold tracking-tight">処理</h1>
+      <span className="muted">実行中 {count(groups[0].states)} · 待機 {count(['queued'])} · 要確認 {count(['resumable'])}</span>
       <div className="spacer" />
-      <button data-testid="jobs-pause" disabled={busy || !queue} aria-pressed={queue?.paused ?? false}
+      <Button variant="outline" data-testid="jobs-pause" disabled={busy || !queue} aria-pressed={queue?.paused ?? false}
         onClick={() => void act(() => extraction.pause(!queue?.paused))}>
-        {queue?.paused ? '待機中の処理を開始' : '次の処理を一時停止'}
-      </button>
+        {queue?.paused ? <><Play />待機中の処理を開始</> : <><Pause />次の処理を一時停止</>}
+      </Button>
     </header>
     {(readError || actionError) && <div role="alert" className="notice error">{readError ?? actionError}</div>}
     <div className="jobs-body">
@@ -76,7 +78,7 @@ export function JobsScreen({ initialId }: { initialId: number | null }) {
         {queue && jobs.length === 0 && <div className="empty">投入された処理はありません。</div>}
         {groups.map(group => {
           const rows = jobs.filter(item => group.states.includes(item.state))
-          return <section key={group.id} data-testid={'jobs-group-' + group.id}>
+          return rows.length > 0 && <section key={group.id} data-testid={'jobs-group-' + group.id}>
             <h2 className="section-label">{group.label}</h2>
             {rows.map(row => <button className={'job-row' + (job?.id === row.id ? ' selected' : '')}
               key={row.id} data-testid={'job-row-' + row.id} data-job-state={row.state}
@@ -84,8 +86,8 @@ export function JobsScreen({ initialId }: { initialId: number | null }) {
               <span className="job-row-main">
                 <strong>{row.request}</strong> <span className="muted">{row.title} · 全体</span>
                 <span className="job-row-progress">
-                  {(row.state === 'running' || row.state === 'stop_requested' || row.state === 'completed') &&
-                    <progress aria-label="処理の進捗" value={row.state === 'completed' ? 1 : progress(row.events.at(-1))} max={1} />}
+                  {(row.state === 'running' || row.state === 'stop_requested') &&
+                    <progress aria-label="処理の進捗" value={progress(row.events.at(-1))} max={1} />}
                 </span>
                 <small>{row.reason ?? (row.events.length ? phase(row.events[row.events.length - 1]) : '')}</small>
               </span>
@@ -128,11 +130,11 @@ function JobDetails({ job, busy, act }: { job: Job, busy: boolean, act: (action:
     </ol>
     <div className="extraction-actions">
       {['queued', 'running', 'resumable'].includes(job.state) &&
-        <button disabled={busy} data-testid="job-cancel" onClick={() => void act(() => extraction.cancel(job.id))}>
+        <Button variant="outline" disabled={busy} data-testid="job-cancel" onClick={() => void act(() => extraction.cancel(job.id))}>
           {job.state === 'running' ? '停止を要求' : '取り消す'}
-        </button>}
+        </Button>}
       {['stopped', 'resumable', 'failed'].includes(job.state) &&
-        <button className="primary" disabled={busy} data-testid="job-retry" onClick={() => void act(() => extraction.retry(job.id))}>最初から実行</button>}
+        <Button disabled={busy} data-testid="job-retry" onClick={() => void act(() => extraction.retry(job.id))}>最初から実行</Button>}
     </div>
   </>
 }

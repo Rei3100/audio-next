@@ -1,4 +1,7 @@
+import { FileOutput, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { encodingEdits, selectionValue, showValues, tagDifferences, type Edit, type EncodingSelections, type TagChange, type TagSnapshot } from './tagEdits'
@@ -178,13 +181,13 @@ export function Tags({ ids, active, revision, changed }: {
 
   const scale = zoom * Math.min(1, 240 / Math.max(1, ...(art ?? []).map(img => Math.max(img.width ?? 0, img.height ?? 0))))
   return <main className="tags-screen" data-testid="tags-screen">
-    <header className="heading tags-heading">
-      <h1>タグと画像</h1>
+    <header className="flex min-h-14 items-center gap-3 border-b px-4">
+      <h1 className="text-xl font-extrabold tracking-tight">タグと画像</h1>
       <span className="muted">{ids.length.toLocaleString()} 曲を選択中</span>
       <div className="spacer" />
-      <button data-testid="tags-undo" disabled={busy || !undo} onClick={restore}>元に戻す <kbd>Ctrl Z</kbd></button>
-      <button data-testid="tags-export" disabled={busy || !ready || !tracks.length || !!differences.length}
-        onClick={exportCopies}>タグを埋め込んだコピーを書き出す…</button>
+      <Button variant="outline" data-testid="tags-undo" disabled={busy || !undo} onClick={restore}><Undo2 />元に戻す<Kbd>Ctrl Z</Kbd></Button>
+      <Button variant="outline" data-testid="tags-export" disabled={busy || !ready || !tracks.length || !!differences.length}
+        onClick={exportCopies}><FileOutput />タグを埋め込んだコピーを書き出す…</Button>
     </header>
     {error && <div className="notice error" role="alert" data-testid="tags-error">{error}</div>}
     <div className="segments tags-tabs" aria-label="タグと画像の表示">
@@ -253,7 +256,7 @@ export function Tags({ ids, active, revision, changed }: {
           <aside className="panel tags-review">
             <h2>変更の確認</h2>
             <p>{perTrack.size.toLocaleString()} 曲 · {differences.length.toLocaleString()} 項目</p>
-            <button data-testid="tags-preview" disabled={!differences.length || busy || preview} onClick={() => setPreview(true)}>差分を見る</button>
+            <Button variant="outline" data-testid="tags-preview" disabled={!differences.length || busy || preview} onClick={() => setPreview(true)}>差分を見る</Button>
             {preview && <div data-testid="tags-differences">
               {[...perTrack].map(([id, rows]) => <section key={id} data-testid={'tag-diff-track-' + id}>
                 <h3>{rows[0].title || '曲 ' + id}</h3>
@@ -266,8 +269,8 @@ export function Tags({ ids, active, revision, changed }: {
                 </div>)}
               </section>)}
               <div className="tag-actions">
-                <button disabled={busy} onClick={() => setPreview(false)}>編集に戻る</button>
-                <button className="primary" data-testid="tags-confirm" disabled={busy} onClick={save}>ライブラリに保存</button>
+                <Button variant="outline" disabled={busy} onClick={() => setPreview(false)}>編集に戻る</Button>
+                <Button data-testid="tags-confirm" disabled={busy} onClick={save}>ライブラリに保存</Button>
               </div>
             </div>}
           </aside>
@@ -279,11 +282,11 @@ export function Tags({ ids, active, revision, changed }: {
             <label>共通倍率 <select data-testid="artwork-zoom" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
               <option value={0.5}>50%</option><option value={1}>100%</option><option value={2}>200%</option>
             </select></label>
-            {artId !== undefined && picks[artId] && <button data-testid="artwork-reset" disabled={busy} onClick={() => setPicks(current => {
+            {artId !== undefined && picks[artId] && <Button variant="outline" data-testid="artwork-reset" disabled={busy} onClick={() => setPicks(current => {
               const next = { ...current }
               delete next[artId]
               return next
-            })}>元の埋め込み画像を使う</button>}
+            })}>元の埋め込み画像を使う</Button>}
           </div>
           {artError ? <p role="alert">{artError}</p> : art === null ? <p role="status">画像を読み込み中…</p>
             : !art.length ? <p>画像がありません。</p> : <div className="artwork-gallery">

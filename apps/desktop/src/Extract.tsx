@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import type { TrackRow } from './api'
 import { audioFormat, duration } from './format'
 import { extraction, poll, type ExtractionResult } from './extractionApi'
@@ -37,24 +39,24 @@ export function ExtractDialog({ track, close, openJobs }: {
       event.preventDefault()
       if (!busy) close()
     }}>
-    <header className="topbar">
-      <h1 id="extract-title">欲しい音の取り出し</h1>
+    <header className="flex min-h-14 items-center gap-3 border-b px-4">
+      <h1 id="extract-title" className="text-lg font-extrabold tracking-tight">欲しい音の取り出し</h1>
       <div className="spacer" />
-      <button type="button" disabled={busy} onClick={close} data-testid="extract-close">閉じる</button>
+      <Button variant="ghost" type="button" disabled={busy} onClick={close} data-testid="extract-close">閉じる</Button>
     </header>
     <form className="extract-form" onSubmit={submit}>
       <label htmlFor="extract-request">欲しい音を言葉で</label>
       <div className="extraction-actions">
-        <input id="extract-request" data-testid="extract-request" value={request} maxLength={500}
+        <Input id="extract-request" data-testid="extract-request" value={request} maxLength={500}
           autoFocus disabled={busy || jobId !== null} placeholder="例：ボーカルだけ"
           onChange={event => setRequest(event.currentTarget.value)} />
-        <button className="primary" data-testid="extract-submit" disabled={busy || jobId !== null || !request.trim()}>
+        <Button data-testid="extract-submit" disabled={busy || jobId !== null || !request.trim()}>
           {busy ? '投入中…' : '取り出す'}
-        </button>
+        </Button>
       </div>
       <div className="extraction-actions">
-        {presets.map((preset, index) => <button key={preset} type="button" data-testid={'extract-preset-' + index}
-          disabled={busy || jobId !== null} aria-pressed={request === preset} onClick={() => setRequest(preset)}>{preset}</button>)}
+        {presets.map((preset, index) => <Button variant="outline" size="sm" key={preset} type="button" data-testid={'extract-preset-' + index}
+          disabled={busy || jobId !== null} aria-pressed={request === preset} onClick={() => setRequest(preset)}>{preset}</Button>)}
       </div>
       <section className="extract-source" aria-label="入力と範囲">
         <h2>{track.title}</h2>
@@ -64,7 +66,7 @@ export function ExtractDialog({ track, close, openJobs }: {
       {error && <div role="alert" className="error">処理を投入できませんでした。 {error}</div>}
       {jobId !== null && <div className="extraction-actions" data-testid="extract-submitted">
         <span role="status">処理を投入しました。</span>
-        <button type="button" onClick={() => openJobs(jobId)} data-testid="extract-open-jobs">処理を開く</button>
+        <Button variant="outline" type="button" onClick={() => openJobs(jobId)} data-testid="extract-open-jobs">処理を開く</Button>
       </div>}
     </form>
   </dialog>
@@ -95,7 +97,7 @@ export function DerivedResults({ trackId, play }: { trackId: number, play: (id: 
       <strong>{result.label}</strong>
       <span className="extraction-state">{resultStatus[result.status]}</span>
       {result.status === 'held' && <span className="muted">{inputHoldReasons.get(result.details?.reason ?? '')}</span>}
-      {result.status === 'done' && <button onClick={() => play(result.id)} data-testid={'derived-play-' + result.id}>再生</button>}
+      {result.status === 'done' && <Button variant="outline" size="sm" onClick={() => play(result.id)} data-testid={'derived-play-' + result.id}>再生</Button>}
     </div>)}
   </div>
 }

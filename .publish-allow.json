@@ -397,7 +397,25 @@
     "docs/adr/installing-the-application-is-decided-apart-from-merging.md",
     "docs/adr/original-media-files-are-never-written.md",
     "tests/test_ci.py",
-    "tests/test_storage_sweep.py"
+    "tests/test_storage_sweep.py",
+    "apps/desktop/scripts/shot.mjs",
+    "apps/desktop/src/components/app/logo.tsx",
+    "apps/desktop/src/components/app/top-bar.tsx",
+    "apps/desktop/src/components/ui/badge.tsx",
+    "apps/desktop/src/components/ui/button.tsx",
+    "apps/desktop/src/components/ui/context-menu.tsx",
+    "apps/desktop/src/components/ui/dropdown-menu.tsx",
+    "apps/desktop/src/components/ui/empty.tsx",
+    "apps/desktop/src/components/ui/input-group.tsx",
+    "apps/desktop/src/components/ui/input.tsx",
+    "apps/desktop/src/components/ui/kbd.tsx",
+    "apps/desktop/src/components/ui/popover.tsx",
+    "apps/desktop/src/components/ui/textarea.tsx",
+    "apps/desktop/src/components/ui/tooltip.tsx",
+    "apps/desktop/src/demo/core.ts",
+    "apps/desktop/src/demo/fixtures.ts",
+    "apps/desktop/src/index.css",
+    "apps/desktop/src/lib/utils.ts"
   ],
   "approved_paths": {
     "tests/idle_local_ai_inputs/95e2084/scripts/dev_quiet_mode.py": {
@@ -453,7 +471,7 @@
       "reason": "Project-owned scripts/strata_ledger.py with the ingest implementation removed for a function draft trial."
     },
     "THIRD_PARTY_NOTICES.md": {
-      "blob_oid": "c905d377eb8f4aa2991d74343f90b0c0272609b8",
+      "blob_oid": "d90f9b26728f5e46f6125487022a6acfc9d697b7",
       "reason": "Third-party attribution and licence texts reviewed against local release inputs and the inspected Windows bundle."
     },
     ".github/pull_request_template.md": {

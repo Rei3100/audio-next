@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { useEffect, useRef, useState } from 'react'
 import product from '../../../product.json'
 
@@ -85,8 +87,9 @@ export function TesterTools() {
   }
 
   return <>
-    <details className="tester-tools">
-      <summary data-testid="build-version">{build.displayName} {build.revision}</summary>
+    <details className="relative text-[11px] text-muted-foreground">
+      <summary data-testid="build-version" className="cursor-pointer list-none rounded-lg px-2 py-1">{build.displayName} {build.revision}</summary>
+      <div className="absolute top-full right-0 z-30 mt-1 flex w-56 flex-col gap-1 rounded-lg border bg-popover p-2 shadow-md">
       <button type="button" data-testid="open-report" disabled={capturing || saving} onClick={() => { setStatus(''); dialog.current?.showModal() }}>
         不具合を記録
       </button>
@@ -94,23 +97,26 @@ export function TesterTools() {
         void invoke('open_devtools').catch(error => setStatus(String(error)))
       }}>開発者ツール</button>}
       {status && !capturing && !saving && !dialog.current?.open && <small role="status">{status}</small>}
+      </div>
     </details>
-    <dialog ref={dialog} onCancel={event => { if (saving) event.preventDefault(); else setImage(undefined) }} className="report-dialog" aria-label="不具合を記録">
-      <form onSubmit={event => { event.preventDefault(); if (!saving && !capturing) void save() }}>
-        <label>不具合を記録
-          <textarea data-testid="report-note" value={note} maxLength={2000} required disabled={saving}
+    <dialog ref={dialog} onCancel={event => { if (saving) event.preventDefault(); else setImage(undefined) }} className="report-dialog m-auto w-[min(440px,calc(100vw-32px))] rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg backdrop:bg-black/50" aria-label="不具合を記録">
+      <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); if (!saving && !capturing) void save() }}>
+        <label className="flex flex-col gap-2 text-base font-bold">不具合を記録
+          <Textarea data-testid="report-note" value={note} maxLength={2000} required disabled={saving}
             onChange={event => setNote(event.currentTarget.value)} />
         </label>
-        <button type="button" data-testid="capture-report-image" disabled={saving || capturing}
-          onClick={() => void capture()}>画像を確認する</button>
+        <Button variant="outline" type="button" data-testid="capture-report-image" disabled={saving || capturing}
+          onClick={() => void capture()}>画像を確認する</Button>
         {image && <>
           <img data-testid="report-image" src={`data:image/png;base64,${image}`} alt="保存する画像のプレビュー"
             style={{ maxWidth: '100%', maxHeight: '45vh', objectFit: 'contain' }} />
-          <button type="button" disabled={saving} onClick={() => setImage(undefined)}>画像を外す</button>
+          <Button variant="outline" type="button" disabled={saving} onClick={() => setImage(undefined)}>画像を外す</Button>
         </>}
-        {status && <small role="status">{status}</small>}
-        <button type="button" disabled={saving} onClick={() => { setImage(undefined); dialog.current?.close() }}>閉じる</button>
-        <button type="submit" data-testid="save-report" disabled={saving || !note.trim()}>保存</button>
+        <div className="flex flex-wrap justify-end gap-2">
+        {status && <small role="status" className="mr-auto self-center">{status}</small>}
+        <Button variant="outline" type="button" disabled={saving} onClick={() => { setImage(undefined); dialog.current?.close() }}>閉じる</Button>
+        <Button type="submit" data-testid="save-report" disabled={saving || !note.trim()}>保存</Button>
+        </div>
       </form>
     </dialog>
   </>

@@ -1,10 +1,11 @@
 import type { VirtualizerOptions } from '@tanstack/react-virtual'
 
 export const PAGE_SIZE = 64
-export const HEADER_HEIGHT = 30
+export const ROW_HEIGHT = 36
+export const HEADER_HEIGHT = ROW_HEIGHT
 
 export const trackWindowOptions = {
-  estimateSize: () => 30,
+  estimateSize: () => ROW_HEIGHT,
   overscan: 6,
   scrollMargin: HEADER_HEIGHT,
   scrollPaddingStart: HEADER_HEIGHT,

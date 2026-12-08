@@ -6,6 +6,12 @@ export function duration(ms: number | null): string {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
+/** Minutes and seconds to the millisecond, rounded down so that the end of a file stays inside it. */
+export function timecode(samples: number, sampleRate: number): string {
+  const ms = Math.floor(samples * 1000 / sampleRate)
+  return duration(ms) + '.' + String(ms % 1000).padStart(3, '0')
+}
+
 export function audioFormat({ codec, bitDepth, sampleRate }: {
   codec: string | null
   bitDepth: number | null

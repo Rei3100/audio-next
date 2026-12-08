@@ -1,11 +1,22 @@
+import { Play } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { desktop, type SavedRegion } from './api'
+import { timecode } from './format'
 
-export function regionBounds(start: string, end: string, duration: number) {
-  if (!/^\d+$/.test(start) || !/^\d+$/.test(end)) return null
-  const startSample = Number(start)
-  const endSample = Number(end)
-  if (!Number.isSafeInteger(endSample) || startSample >= endSample || endSample > duration) return null
+function sampleAt(time: string, sampleRate: number) {
+  const match = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(time.trim())
+  if (!match) return null
+  const seconds = Number(match[2])
+  return match[1] !== undefined && seconds >= 60 ? null : Math.round((Number(match[1] ?? 0) * 60 + seconds) * sampleRate)
+}
+
+/** The span between two times such as 1:23.5, or null when it is not a span inside the track. */
+export function regionBounds(start: string, end: string, sampleRate: number, durationSamples: number) {
+  const startSample = sampleAt(start, sampleRate)
+  const endSample = sampleAt(end, sampleRate)
+  if (startSample === null || endSample === null || startSample >= endSample || endSample > durationSamples) return null
   return { startSample, endSample }
 }
 
@@ -15,11 +26,11 @@ export function Regions({ trackId, sampleRate, durationSamples }: {
   durationSamples: number | null
 }) {
   const [regions, setRegions] = useState<SavedRegion[] | null>(null)
-  const [start, setStart] = useState('0')
+  const [start, setStart] = useState('0:00')
   const [end, setEnd] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const bounds = durationSamples === null ? null : regionBounds(start, end, durationSamples)
+  const bounds = sampleRate === null || durationSamples === null ? null : regionBounds(start, end, sampleRate, durationSamples)
 
   useEffect(() => {
     let current = true
@@ -53,22 +64,22 @@ export function Regions({ trackId, sampleRate, durationSamples }: {
     })
   }
 
-  return <section aria-label="保存した範囲">
+  if (sampleRate === null || durationSamples === null) return null
+  return <section aria-label="保存した範囲" className="mt-2 flex flex-col gap-2">
     <strong>保存した範囲</strong>
-    {sampleRate !== null && durationSamples !== null && <form onSubmit={save}>
-      <div className="muted">1 秒あたり {sampleRate.toLocaleString()} サンプル</div>
-      <div><label>開始（サンプル）<br />
-        <input inputMode="numeric" size={12} value={start} onChange={event => setStart(event.target.value)} />
-      </label></div>
-      <div><label>終了（サンプル）<br />
-        <input inputMode="numeric" size={12} value={end} onChange={event => setEnd(event.target.value)} />
-      </label></div>
-      <button type="submit" disabled={!bounds || !regions || busy}>範囲を保存</button>
-    </form>}
-    {regions?.map(region => <div key={region.id}>
-      <span>{region.startSample.toLocaleString()} ～ {region.endSample.toLocaleString()} </span>
-      <button type="button" onClick={() => play(region.id)}>再生</button>
+    <form onSubmit={save} className="flex items-end gap-2">
+      <label className="min-w-0 flex-1 text-xs text-muted-foreground">開始
+        <Input className="tabular" value={start} onChange={event => setStart(event.target.value)} />
+      </label>
+      <label className="min-w-0 flex-1 text-xs text-muted-foreground">終了
+        <Input className="tabular" value={end} placeholder={timecode(durationSamples, sampleRate)} onChange={event => setEnd(event.target.value)} />
+      </label>
+      <Button type="submit" variant="outline" disabled={!bounds || !regions || busy}>範囲を保存</Button>
+    </form>
+    {regions?.map(region => <div key={region.id} className="flex items-center justify-between gap-2">
+      <span className="tabular">{timecode(region.startSample, sampleRate)} – {timecode(region.endSample, sampleRate)}</span>
+      <Button type="button" variant="ghost" size="sm" onClick={() => play(region.id)}><Play />再生</Button>
     </div>)}
-    {error && <div role="alert">{error}</div>}
+    {error && <div role="alert" className="text-destructive">{error}</div>}
   </section>
 }

@@ -1,4 +1,6 @@
+import { FilePlus, FolderPlus } from 'lucide-react'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import type { Classification, ImportCandidate, ImportSource, Registration } from './api'
 import { audioFormat, duration } from './format'
 import { canRegister, selectedIds } from './importSelection'
@@ -45,18 +47,17 @@ export function ImportScreen(props: ImportProps) {
   const unreadable = all.filter(candidate => candidate.classification === 'unreadable').length
   const pending = all.filter(candidate => candidate.classification === 'same_name' && !selected.has(candidate.id)).length
 
-  return <>
-    <header className="topbar import-topbar">
-      <button onClick={close}>‹ ライブラリ</button>
-      <strong>取り込み</strong>
+  return <div className="flex min-w-0 flex-1 flex-col">
+    <header className="flex min-h-14 items-center gap-3 border-b px-4">
+      <h1 className="text-xl font-extrabold tracking-tight">取り込み</h1>
       <span className="muted" role="status">{scanning ?? (sources.length
         ? sources.length + ' 件の入力元から ' + all.length.toLocaleString() + ' 項目を見つけました'
         : 'ファイル・フォルダ・ZIP を追加できます')}</span>
       <div className="spacer" />
-      <button onClick={() => add(false)}>ファイルを追加</button>
-      <button onClick={() => add(true)}>フォルダを追加</button>
+      <Button variant="outline" onClick={() => add(false)}><FilePlus />ファイルを追加</Button>
+      <Button variant="outline" onClick={() => add(true)}><FolderPlus />フォルダを追加</Button>
     </header>
-    <div className="workspace import-workspace">
+    <div className="workspace">
       <aside className="sources panel" aria-label="入力元">
         <div className="section-label">入力元</div>
         {sources.map(entry => <button
@@ -73,7 +74,7 @@ export function ImportScreen(props: ImportProps) {
       </aside>
       <main className="import-main">
         <div className="heading">
-          <h1 className="truncate" title={source?.path}>{source?.name ?? '入力元を追加'}</h1>
+          <h2 className="truncate" title={source?.path}>{source?.name ?? '入力元を追加'}</h2>
           {source && <span className="muted">{kinds[source.kind]}</span>}
           <div className="spacer" />
           <div className="filters" role="group" aria-label="絞り込み">
@@ -129,11 +130,11 @@ export function ImportScreen(props: ImportProps) {
         </dl>
         <div className="detail-card secondary">原本は変更しません。</div>
         <div className="spacer" />
-        <button className="primary register" disabled={busy || !checked.length} onClick={() => register(checked)}>
+        <Button size="lg" disabled={busy || !checked.length} onClick={() => register(checked)}>
           {checked.length.toLocaleString()} 項目を登録
-        </button>
-        <button onClick={close}>{pending || checked.length ? '判断待ちを残して閉じる' : '閉じる'}</button>
+        </Button>
+        <Button variant="ghost" onClick={close}>{pending || checked.length ? '判断待ちを残して閉じる' : '閉じる'}</Button>
       </aside>
     </div>
-  </>
+  </div>
 }

@@ -1,10 +1,13 @@
-import { expect, it } from 'vitest'
+import { expect, test } from 'vitest'
 import { regionBounds } from './Regions'
 
-it('preserves integer sample bounds and rejects invalid region inputs', () => {
-  expect(regionBounds('8357', '10003', 10003)).toEqual({ startSample: 8357, endSample: 10003 })
-  for (const [start, end] of [['', '10'], ['1.5', '10'], ['-1', '10'], ['0', '1e2'], ['10', '10'], ['11', '10'], ['0', '101']]) {
-    expect(regionBounds(start, end, 100)).toBeNull()
+test('times become the samples of a span inside the track', () => {
+  expect(regionBounds('0:01', '1:02.5', 96_000, 10_000_000)).toEqual({ startSample: 96_000, endSample: 6_000_000 })
+  expect(regionBounds('0.5', '1', 44_100, 44_100)).toEqual({ startSample: 22_050, endSample: 44_100 })
+})
+
+test('a span that is empty, reversed, outside the track or not a time is refused', () => {
+  for (const [start, end] of [['1', '1'], ['2', '1'], ['0', '3'], ['', '1'], ['-1', '1'], ['0', '1:60'], ['a', '1'], ['0', '']]) {
+    expect(regionBounds(start, end, 48_000, 96_000)).toBeNull()
   }
-  expect(regionBounds('0', '9007199254740992', 9007199254740994)).toBeNull()
 })

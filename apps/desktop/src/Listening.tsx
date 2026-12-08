@@ -1,3 +1,4 @@
+import { Music } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { desktop, type ListeningSummary } from './api'
 import { duration } from './format'
@@ -28,10 +29,10 @@ export function Cover({ trackId, revision = 0 }: { trackId: number | null; revis
     }).catch(() => { if (current) setImage(null) })
     return () => { current = false }
   }, [trackId, revision])
-  return <div className="library-cover" data-testid="cover-artwork">
+  return <div className="grid aspect-square w-full place-items-center bg-muted" data-testid="cover-artwork">
     {image && image.trackId === trackId && image.revision === revision
-      ? <img src={image.url} alt="アートワーク" />
-      : <span className="muted" aria-label="アートワークなし">♪</span>}
+      ? <img src={image.url} alt="アートワーク" className="size-full min-h-0 object-contain" />
+      : <Music className="size-1/4 text-muted-foreground/50" aria-label="アートワークなし" />}
   </div>
 }
 

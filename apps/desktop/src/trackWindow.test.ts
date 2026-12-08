@@ -1,6 +1,6 @@
 import { Virtualizer } from '@tanstack/react-virtual'
 import { describe, expect, it } from 'vitest'
-import { PAGE_SIZE, trackWindowOptions, windowOffsets } from './trackWindow'
+import { PAGE_SIZE, ROW_HEIGHT, trackWindowOptions, windowOffsets } from './trackWindow'
 
 function virtualWindow(offset: number, count = 12_000) {
   const virtual = new Virtualizer<HTMLDivElement, HTMLDivElement>({
@@ -25,7 +25,7 @@ describe('virtual library rows', () => {
   })
 
   it('requests only the pages crossed by the window and its overscan', () => {
-    const items = virtualWindow(63 * 30 + 30)
+    const items = virtualWindow(63 * ROW_HEIGHT + ROW_HEIGHT)
     expect(items.some(item => item.index === 63)).toBe(true)
     expect(items.some(item => item.index === 64)).toBe(true)
     expect(items.length).toBeLessThan(30)
@@ -33,7 +33,7 @@ describe('virtual library rows', () => {
   })
 
   it('ends at the final row and returns no window for an empty library', () => {
-    const last = virtualWindow(12_000 * 30 - 300)
+    const last = virtualWindow(12_000 * ROW_HEIGHT - 300)
     expect(last.at(-1)?.index).toBe(11_999)
     expect(windowOffsets(last)).toEqual([11_968])
     expect(windowOffsets(virtualWindow(0, 0))).toEqual([])

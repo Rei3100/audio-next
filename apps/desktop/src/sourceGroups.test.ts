@@ -12,7 +12,7 @@ it('opens source groups from the library and uses the track list for a selected 
   const props = {
     section: 'source' as const, query: '', selectedIds: [], selectIds: noop, selecting: noop,
     selection: null, select: noop, playingId: null, play: noop, enqueue: noop,
-    openImport: noop, clearSearch: noop, visible: true, openJobs: noop, playDerived: noop,
+    openTags: () => {}, openImport: noop, clearSearch: noop, visible: true, openJobs: noop, playDerived: noop,
     changeSection: noop, chooseView: noop, revision: 0, historyRevision: 0,
   }
   const groups = renderToStaticMarkup(createElement(Library, { ...props, view: null }))

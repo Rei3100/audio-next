@@ -19,6 +19,6 @@ it('opens a report on Ctrl+Shift+B without consuming composition or other shortc
 
 it('renders the product name and the fallback revision before native build info arrives', () => {
   const markup = renderToStaticMarkup(createElement(TesterTools))
-  expect(markup).toContain(`data-testid="build-version">${product.displayName} dev</summary>`)
+  expect(markup).toContain(`${product.displayName} dev</summary>`)
   expect(markup).toContain('data-testid="open-report"')
 })

@@ -1,5 +1,4 @@
 import { TesterTools } from './TesterTools'
-import product from '../../../product.json'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -13,23 +12,17 @@ import { Library, type ViewSection } from './Library'
 import { NowPlaying } from './NowPlaying'
 import { Transport } from './Transport'
 import { Tags } from './Tags'
-
-type Theme = 'system' | 'light' | 'dark'
-const futureSections = [
-  ['◐', '取り出し'], ['∿', '編集'], ['⇄', '比較'], ['✦', '発見'],
-]
-
-function readTheme(): Theme {
-  const saved = localStorage.getItem('theme')
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
-}
+import { Loader2, Search } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Kbd } from '@/components/ui/kbd'
+import { TopBar, type Screen } from '@/components/app/top-bar'
 
 export function App() {
-  const [screen, setScreen] = useState<'library' | 'import' | 'tags' | 'jobs' | 'now'>('library')
+  const [screen, setScreen] = useState<Screen>('library')
   const [section, setSection] = useState<ViewSection>('all')
   const [view, setView] = useState<LibraryView | null>(null)
   const [jobId, setJobId] = useState<number | null>(null)
-  const [theme, setTheme] = useState<Theme>(readTheme)
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
   const [composing, setComposing] = useState(false)
@@ -158,11 +151,6 @@ export function App() {
   }, [queueScan])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('theme', theme)
-  }, [theme])
-
-  useEffect(() => {
     if (composing) return
     const timer = window.setTimeout(() => {
       const next = draft.trim()
@@ -267,12 +255,16 @@ export function App() {
       ' · ' + scanProgress.processed.toLocaleString() + ' 項目'
     : 'スキャン中…' : null
 
-  return <div className="app">
-    {screen === 'library' && <header className="topbar">
-      <span className="brand"><span className="brand-icon" aria-hidden="true"><i /><i /><i /><i /><i /></span>{product.displayName}</span>
-      <label className="search">
-        <span className="search-icon" aria-hidden="true" />
-        <input ref={search} type="search" data-testid="library-search" aria-label="曲を検索" value={draft}
+  function openScreen(next: Screen) {
+    if (next === 'library' && screen === 'library') setDraft('')
+    if (next === 'jobs') setJobId(null)
+    setScreen(next)
+  }
+
+  return <div className="relative flex h-dvh flex-col overflow-hidden">
+    <TopBar screen={screen} open={openScreen} busy={scanCount > 0 ? 'import' : null} disabled={selectingTracks ? 'tags' : null}
+      search={screen === 'library' && <InputGroup className="search w-full max-w-md bg-background">
+        <InputGroupInput ref={search} type="search" data-testid="library-search" aria-label="曲を検索" value={draft}
           placeholder="曲・アーティスト・アルバムを検索"
           onChange={event => setDraft(event.currentTarget.value)}
           onCompositionStart={() => setComposing(true)}
@@ -280,58 +272,47 @@ export function App() {
             setDraft(event.currentTarget.value)
             setComposing(false)
           }} />
-        <kbd>Ctrl K</kbd>
-      </label>
-      <div className="spacer" />
-      <span className="top-hint muted">ファイル・フォルダ・ZIP はどこにでもドロップできます</span>
-      {scanCount > 0 && <button onClick={() => setScreen('import')}><i className="dot" /> {scanning}</button>}
-      <select aria-label="テーマ" value={theme} onChange={event => setTheme(event.currentTarget.value as Theme)}>
-        <option value="system">システムに従う</option><option value="light">ライト</option><option value="dark">ダーク</option>
-      </select>
-    </header>}
-    <div hidden={screen === 'import'} className="workspace">
-      <nav className="rail panel" aria-label="作業">
-        <button data-testid="nav-library" className={screen === 'library' ? 'selected' : undefined} aria-current={screen === 'library' ? 'page' : undefined} onClick={() => { if (screen === 'library') setDraft(''); setScreen('library') }}><span>♪</span>ライブラリ</button>
-        <button data-testid="nav-now-playing" className={screen === 'now' ? 'selected' : undefined}
-          aria-current={screen === 'now' ? 'page' : undefined} onClick={() => setScreen('now')}><span>◉</span>再生中</button>
-        <button data-testid="nav-import" onClick={() => setScreen('import')}><span>⇣</span>取り込み</button>
-        <button data-testid="nav-tags" className={screen === 'tags' ? 'selected' : ''}
-          aria-current={screen === 'tags' ? 'page' : undefined} disabled={selectingTracks} onClick={() => setScreen('tags')}><span>⌗</span>タグと画像</button>
-        {futureSections.map(([glyph, label]) => <button key={label} disabled><span>{glyph}</span>{label}</button>)}
-        <button data-testid="nav-jobs" className={screen === 'jobs' ? 'selected' : undefined} aria-current={screen === 'jobs' ? 'page' : undefined} onClick={() => { setJobId(null); setScreen('jobs') }}><span>≡</span>処理</button>
-      </nav>
-      <div className="library-workspace" hidden={screen !== 'library'}>
+        <InputGroupAddon><Search /></InputGroupAddon>
+        <InputGroupAddon align="inline-end"><Kbd>Ctrl K</Kbd></InputGroupAddon>
+      </InputGroup>}>
+      {scanCount > 0 && <Button variant="ghost" size="sm" onClick={() => setScreen('import')}>
+        <Loader2 className="animate-spin" />{scanning}
+      </Button>}
+      <TesterTools />
+    </TopBar>
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1" hidden={screen !== 'library'}>
         <Library
           query={query} selectedIds={tagIds} selectIds={setTagIds}
           section={section} view={view} changeSection={changeSection} chooseView={setView}
           revision={revision} historyRevision={playback?.historyRevision ?? 0}
           selecting={setSelectingTracks} selection={selection} select={select}
           playingId={playing ? now?.id ?? null : null} play={play} enqueue={track => runPlayer(() => desktop.enqueue(track.id))}
-          openImport={() => setScreen('import')} clearSearch={() => setDraft('')}
+          openImport={() => setScreen('import')} openTags={() => setScreen('tags')} clearSearch={() => setDraft('')}
           visible={screen === 'library'} openJobs={id => { setJobId(id); setScreen('jobs') }}
           playDerived={id => runPlayer(() => extraction.play(id))}
         />
       </div>
-      <div className="tags-workspace" hidden={screen !== 'tags'}>
+      <div className="flex min-h-0 min-w-0 flex-1" hidden={screen !== 'tags'}>
         <Tags ids={tagIds} active={screen === 'tags'} revision={revision} changed={() => setRevision(value => value + 1)} />
       </div>
       {screen === 'jobs' && <JobsScreen initialId={jobId} />}
       {screen === 'now' && <NowPlaying state={playback} track={now} revision={revision} busy={playBusy}
         remove={id => runPlayer(() => desktop.remove(id))}
         move={(id, earlier) => runPlayer(() => desktop.moveQueued(id, earlier))} />}
+      {screen === 'import' && <ImportScreen
+        sources={sources} activeKey={activeSource} onSource={setActiveSource} selected={selected} toggle={toggleCandidate}
+        busy={scanCount > 0 || registering} scanning={scanning} result={registration} error={importError ?? inputError}
+        add={directory => { void add(directory) }} register={register} close={() => setScreen('library')}
+      />}
     </div>
-    {screen === 'import' && <ImportScreen
-      sources={sources} activeKey={activeSource} onSource={setActiveSource} selected={selected} toggle={toggleCandidate}
-      busy={scanCount > 0 || registering} scanning={scanning} result={registration} error={importError ?? inputError}
-      add={directory => { void add(directory) }} register={register} close={() => setScreen('library')}
-    />}
     {screen === 'library' && inputError && <div className="notice error" role="alert">{inputError}</div>}
     {(playError || playback?.error) && <div className="notice error" role="alert">
       {playError ?? ('再生できません: ' + playback?.error)}
     </div>}
-    {screen !== 'import' && <Transport
+    <Transport
       state={playback && { ...playback, track: now }}
-      revision={revision}
+      revision={revision} openNow={() => setScreen('now')}
       busy={playBusy} hasSelection={selection !== null}
       toggle={() => {
         if (playing) runPlayer(desktop.pause)
@@ -343,8 +324,7 @@ export function App() {
       seek={value => runPlayer(() => desktop.seek(value))}
       volume={value => void desktop.volume(value).catch(error => setPlayError(String(error)))}
       remove={id => runPlayer(() => desktop.remove(id))}
-    />}
-    <TesterTools />
+    />
     {dragOver && <div className="drop-overlay">ドロップして取り込み</div>}
   </div>
 }

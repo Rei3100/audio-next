@@ -108,6 +108,8 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 | `workers/separation/` | `python -m pytest -q` in that folder |
 | `gates/` | `python -B -m pytest -q tests/gates` |
 
+- A change to what is seen is looked at: `node scripts/shot.mjs <folder> shot:<name>` in `apps/desktop` takes pictures
+  of the interface over fixed data, headless. `npm run demo` serves the same.
 - Nothing opens a window over the owner's desktop. Background jobs run hidden, interface checks run headless or on a
   hidden desktop, and GPU jobs take the shared lease. Light work runs while the owner uses the PC, heavy work when they
   are away.

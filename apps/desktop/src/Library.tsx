@@ -5,15 +5,21 @@ import { audioFormat, duration, unknown } from './format'
 import { DerivedResults, ExtractDialog } from './Extract'
 import { HEADER_HEIGHT, PAGE_SIZE, pageOffset, trackWindowOptions, windowOffsets } from './trackWindow'
 import { LibraryGroups, SourceGroups } from './LibraryGroups'
-import { ListeningHistory } from './Listening'
+import { Cover, ListeningHistory } from './Listening'
 import { Regions } from './Regions'
+import { AudioLines, Clock, Disc3, FolderInput, ListPlus, MicVocal, Music, Play, Tags as TagsIcon, TrendingUp } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { cn } from '@/lib/utils'
 
-const columns = ['#', 'タイトル', 'アーティスト', 'アルバム', '長さ', '形式', '版']
+const columns = ['#', 'タイトル', 'アーティスト', 'アルバム', '長さ', '形式', '']
 export type ViewSection = 'all' | LibraryView['kind']
 const views = [
-  ['all', 'すべての曲'], ['album', 'アルバム'], ['artist', 'アーティスト'],
-  ['source', '取り込み元'],
-  ['recent', '最近の取り込み'], ['frequent', 'よく聴く'],
+  ['all', 'すべての曲', Music], ['album', 'アルバム', Disc3], ['artist', 'アーティスト', MicVocal],
+  ['source', '取り込み元', FolderInput],
+  ['recent', '最近の取り込み', Clock], ['frequent', 'よく聴く', TrendingUp],
 ] as const
 const tabs = ['版', '派生', 'タグ', '来歴'] as const
 type Tab = typeof tabs[number]
@@ -29,6 +35,7 @@ interface LibraryProps {
   play: (track: TrackRow) => void
   enqueue: (track: TrackRow) => void
   openImport: () => void
+  openTags: () => void
   clearSearch: () => void
   visible: boolean
   openJobs: (id: number) => void
@@ -56,29 +63,28 @@ export function Library(props: LibraryProps) {
   const grouped = view === null && (section === 'album' || section === 'artist')
   const key = JSON.stringify([revision, section, view, query, section === 'frequent' ? historyRevision : 0])
   return <>
-    <aside className="views panel" aria-label="ビュー">
-      <div className="section-label">ライブラリ</div>
-      {views.map(([kind, label]) => <button key={kind} className={'view' + (section === kind ? ' selected' : '')}
+    <aside className="flex w-52 shrink-0 flex-col gap-0.5 overflow-y-auto border-r bg-panel p-2 scrollbar-thin" aria-label="ビュー">
+      {views.map(([kind, label, Icon]) => <button key={kind} data-slot="view"
         data-testid={'library-view-' + kind} aria-current={section === kind}
+        className={cn('flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-muted-foreground transition-colors',
+          'hover:bg-muted/70 hover:text-foreground', section === kind && 'bg-muted text-foreground')}
         onClick={() => {
           changeSection(kind)
           if (kind === 'all') props.clearSearch()
-        }}>{label}</button>)}
-      {['作品', '未整理', '要確認'].map(label => <button className="view" disabled key={label}>{label}</button>)}
-      <div className="section-label playlists-label">プレイリストと条件</div>
-      <div className="view muted">プレイリストは未設定です</div>
+        }}><Icon className={cn('size-4', section === kind && 'text-brand')} />{label}</button>)}
     </aside>
     {view === null && section === 'source' ? <SourceGroups key={revision} choose={chooseView} />
       : grouped ? <LibraryGroups key={key} albums={section === 'album'} query={query} revision={revision} choose={chooseView} />
-      : <TrackList key={key} {...props} activateTrack={openTrack} />}
+      : <TrackList key={key} {...props} activateTrack={openTrack} extract={setExtractTrack} />}
     <Inspector track={selection} enqueue={props.enqueue} visible={props.visible} openJobs={props.openJobs}
       playDerived={props.playDerived} historyRevision={historyRevision}
       extractTrack={extractTrack} setExtractTrack={setExtractTrack} />
   </>
 }
 
-function TrackList({ query, view, section, changeSection, selectedIds, selectIds, selecting, select, playingId, activateTrack, openImport }: LibraryProps & {
+function TrackList({ query, view, section, changeSection, selectedIds, selectIds, selecting, select, playingId, activateTrack, enqueue, extract, openImport, openTags }: LibraryProps & {
   activateTrack: (track: TrackRow) => void
+  extract: (track: TrackRow) => void
 }) {
   const selected = new Set(selectedIds)
   const anchor = useRef<number | null>(null)
@@ -180,7 +186,7 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
       setCursor(index)
       virtual.scrollToIndex(index, { align: 'auto' })
     } else if (event.key === 'Enter') {
-      const track = cursorTrack ?? (cursor < 0 ? rowAt(Math.floor((scroll.current?.scrollTop ?? 0) / 30)) : undefined)
+      const track = cursorTrack ?? (cursor < 0 ? rowAt(Math.floor((scroll.current?.scrollTop ?? 0) / trackWindowOptions.estimateSize())) : undefined)
       if (track) {
         event.preventDefault()
         activateTrack(track)
@@ -194,16 +200,13 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
     : section === 'all' && query ? '検索結果' : views.find(([kind]) => kind === section)?.[1]
   const canGoBack = view?.kind === 'album' || view?.kind === 'artist' || view?.kind === 'source'
   return <main className="library" data-testid={'library-tracks-' + section}>
-      <div className="heading">
-        {canGoBack && <button data-testid="library-back-to-groups"
-          onClick={() => changeSection(section)}>一覧へ戻る</button>}
-        <h1 className={view?.kind === 'source' ? 'truncate' : undefined} title={view?.kind === 'source' ? view.path : undefined}>{heading}</h1>
+      <div className="flex min-h-14 items-center gap-3 px-4 py-3">
+        {canGoBack && <Button variant="outline" size="sm" data-testid="library-back-to-groups"
+          onClick={() => changeSection(section)}>一覧へ戻る</Button>}
+        <h1 className="truncate text-xl font-extrabold tracking-tight" title={view?.kind === 'source' ? view.path : undefined}>{heading}</h1>
         {view?.kind === 'album' && view.artist && <span className="muted">{view.artist}</span>}
         {total !== null && <span className="muted">{total.toLocaleString()} 曲</span>}
         <div className="spacer" />
-        <div className="segments" role="group" aria-label="表示">
-          <button aria-pressed="true">表</button><button onClick={() => changeSection('album')}>アルバム</button><button disabled>作品</button>
-        </div>
       </div>
       {error && <div role="alert" className="notice error">
         曲を取得できませんでした。{error} <button onClick={() => setError(null)}>再試行</button>
@@ -221,13 +224,18 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
         onKeyDown={tableKey}
       >
         <div className="track-line table-header" role="row" aria-rowindex={1}>
-          {columns.map(column => <span role="columnheader" key={column}>{column}</span>)}
+          {columns.map(column => <span role="columnheader" key={column} aria-label={column || '種類'}>{column}</span>)}
         </div>
         {total === null && !error && <div className="empty" role="status">曲を読み込み中…</div>}
-        {total === 0 && <div className="empty">
-          {section === 'frequent' ? '聴取回数に入った曲がありません。' : query || section !== 'all' ? '一致する曲がありません。'
-            : <>曲がまだありません。 <button onClick={openImport}>取り込みを開く</button></>}
-        </div>}
+        {total === 0 && <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Music /></EmptyMedia>
+            <EmptyTitle>{section === 'frequent' ? '聴取回数に入った曲がありません'
+              : query || section !== 'all' ? '一致する曲がありません' : '曲がまだありません'}</EmptyTitle>
+            {!query && section === 'all' && <EmptyDescription>ファイル、フォルダ、ZIP をこのウィンドウにドロップすると取り込めます。</EmptyDescription>}
+          </EmptyHeader>
+          {!query && section === 'all' && <EmptyContent><Button onClick={openImport}>取り込みを開く</Button></EmptyContent>}
+        </Empty>}
         <div className="track-spacer" style={{ height: virtual.getTotalSize() }}>
           {items.map(item => {
             const track = rowAt(item.index)
@@ -236,8 +244,7 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
               <span>{item.index + 1}</span><span>読み込み中…</span>
             </div>
             const location = track.sourceLocation
-            return <div
-              key={item.key}
+            return <ContextMenu key={item.key}><ContextMenuTrigger asChild><div
               id={rowId(track)}
               style={style}
               className={'track-line virtual-row track-row' + (track.id === playingId ? ' playing' : '')}
@@ -261,8 +268,15 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
                 scroll.current?.focus({ preventScroll: true })
               }}
               onDoubleClick={() => activateTrack(track)}
+              onContextMenu={() => {
+                keyboardCursor.current = false
+                anchor.current = item.index
+                setCursor(item.index)
+                select(track)
+                if (!selected.has(track.id)) selectIds([track.id])
+              }}
             >
-              <span role="gridcell">{track.id === playingId ? '▶' : item.index + 1}</span>
+              <span role="gridcell">{track.id === playingId ? <AudioLines className="size-4" aria-label="再生中" /> : item.index + 1}</span>
               <span role="gridcell" className="track-title truncate" title={location?.archiveEntry ?? location?.path ?? track.title}>
                 {location?.subFolder && <span className="secondary">{location.subFolder} / </span>}{track.title}
               </span>
@@ -270,8 +284,16 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
               <span role="gridcell" className="truncate secondary" title={track.album ?? undefined}>{track.album ?? '—'}</span>
               <span role="gridcell" className="secondary">{duration(track.durationMs)}</span>
               <span role="gridcell" className="truncate secondary format">{audioFormat(track)}</span>
-              <span role="gridcell" className="muted">{track.extractionOnly ? '動画' : '—'}</span>
-            </div>
+              <span role="gridcell" className="muted">{track.extractionOnly ? '動画' : ''}</span>
+            </div></ContextMenuTrigger><ContextMenuContent className="w-52">
+              {!track.extractionOnly && <>
+                <ContextMenuItem onSelect={() => activateTrack(track)}><Play />再生</ContextMenuItem>
+                <ContextMenuItem onSelect={() => enqueue(track)}><ListPlus />再生キューに追加</ContextMenuItem>
+                <ContextMenuSeparator />
+              </>}
+              <ContextMenuItem onSelect={() => extract(track)}><AudioLines />欲しい音を取り出す</ContextMenuItem>
+              <ContextMenuItem onSelect={openTags}><TagsIcon />タグと画像を編集</ContextMenuItem>
+            </ContextMenuContent></ContextMenu>
           })}
         </div>
       </div>
@@ -309,18 +331,18 @@ function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevi
     {visible && extractTrack && <ExtractDialog track={extractTrack} close={() => setExtractTrack(null)}
       openJobs={id => { setTab('派生'); setExtractTrack(null); openJobs(id) }} />}
     <div className="track-summary">
-      <div className="artwork muted">アートワーク未確認</div>
+      {track && <div className="overflow-hidden rounded-xl border"><Cover trackId={track.id} /></div>}
       {track ? <>
         <div>
           <h2>{track.title}</h2>
           <div className="secondary">{track.artist ?? unknown} — {track.album ?? unknown}</div>
         </div>
         <div className="badges">
-          {track.extractionOnly && <span>抽出用の動画</span>}
-          <span>{audioFormat(track)}</span><span>原本は変更なし</span>
+          {track.extractionOnly && <Badge variant="secondary">抽出用の動画</Badge>}
+          <Badge variant="secondary">{audioFormat(track)}</Badge><Badge variant="outline">原本は変更なし</Badge>
         </div>
-        {!track.extractionOnly && <button className="queue-add" onClick={() => enqueue(track)}>再生キューに追加</button>}
-        <button data-testid="extract-open" onClick={() => setExtractTrack(track)}>欲しい音を取り出す</button>
+        {!track.extractionOnly && <Button variant="outline" onClick={() => enqueue(track)}><ListPlus />再生キューに追加</Button>}
+        <Button data-testid="extract-open" onClick={() => setExtractTrack(track)}><AudioLines />欲しい音を取り出す</Button>
       </> : <div className="secondary">曲を選ぶと詳細を表示します。</div>}
     </div>
     <div className="tabs" role="tablist" aria-label="詳細">
