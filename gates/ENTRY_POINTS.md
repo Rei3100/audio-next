@@ -119,5 +119,5 @@ by the administrator. It prints a JSON verdict. Exit 0 means PASS. Exit 1 means
 BLOCK and includes a reason. Omitting `--check-only` stages the verified bundle and
 switches the current pointer. The same protected approvals govern rollback.
 
-Follow [Prepare a local release](../docs/dev/DATA_LIFECYCLE.md#prepare-a-local-release)
+Follow [Prepare a local release](../.agents/skills/release/references/runbook.md#prepare-a-local-release)
 for freeze, acceptance, installation, launch and rollback.

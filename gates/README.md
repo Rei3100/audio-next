@@ -57,7 +57,7 @@ verdict. Omitting `--check-only` copies and verifies the approved executable,
 worker and models before selecting them together. Rollback selects a retained,
 approved bundle.
 
-Follow [Prepare a local release](../docs/dev/DATA_LIFECYCLE.md#prepare-a-local-release)
+Follow [Prepare a local release](../.agents/skills/release/references/runbook.md#prepare-a-local-release)
 for installation and the acceptance, launch and rollback commands.
 
 ref 削除は内容送信がないため検査対象外。

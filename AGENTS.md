@@ -9,8 +9,8 @@
   use are pursued together, measured in the owner's time and in the load on the whole PC.
 - Integration means that no information, re-entry, waiting or file hand-off is lost between two activities.
 - The name is not decided. `audio-next` is the working name, and the display name is read from `product.json`.
-- `docs/PRODUCT.md` lists the capabilities and their order. `ARCHITECTURE.md` describes the parts and the technology.
-  `docs/adr/` keeps the decisions. What a developer needs beyond that is in the code, this file and the skills.
+- `docs/PRODUCT.md` lists the capabilities and their order. `docs/adr/` keeps the decisions. What a developer needs
+  beyond that is in the code, this file and the skills.
 - How the software is made follows nyosegawa's repositories (speech.cpp, asist, hukikae): development, repository
   layout, pull requests, skills, design and interface. When a choice has no answer here, take theirs; where they have
   none, take the official documentation. When they change, change too. What the software is for follows the owner.
@@ -117,6 +117,8 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 
 ### Pull requests
 
+- Every change that becomes a pull request has an issue before the work starts, and the pull request closes it
+  (`project-board` skill).
 - Never commit on main. Every change reaches main through a pull request of one coherent unit (`pull-request` skill).
 - The agent merges its own pull request with a squash once CI passes, and deploys locally through the deployment gate.
 - A small defect found during other work is fixed in the next pull request, not left for later.
@@ -135,5 +137,9 @@ Skills live in `.agents/skills/`, and `.claude/skills/` points to them. Whenever
 
 - `pull-request`: starting a change, committing, opening a pull request, its review and CI, merging and cleaning up.
 - `adr`: a decision settled, an approach turned down for good, or tidying `docs/adr/`.
+- `project-board`: the issue of a change, work left for later, and the owner asking what is going on.
+- `visual-debugging`: checking or changing how a screen looks.
+- `speed-up`: making something faster or lighter, and measuring it.
+- `docs`: a change to what a user does or sees, the README and the pages.
 - `release`: building, installing or rolling back the application on this machine.
 - `worktree-delegation`: handing part of the work to the local AI or another agent, and taking the result back.

@@ -5,7 +5,7 @@ description: Build, install or roll back the application on this machine (イン
 
 # Release
 
-Paths are relative to the checkout root. Read "Prepare a local release" in `docs/dev/DATA_LIFECYCLE.md` for the maintained commands. This skill chooses where to resume; the runbook owns the release procedure.
+Paths are relative to the checkout root. Read "Prepare a local release" in `references/runbook.md` for the maintained commands. This skill chooses where to resume; the runbook owns the release procedure.
 
 ## Establish the existing stage
 

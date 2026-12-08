@@ -1,68 +1,41 @@
+English | [日本語](README.ja.md)
+
 # audio-next
 
-audio-next is the working name for a Windows desktop application that brings
-library management, playback, editing, tagging, artwork, listening history,
-music discovery, restoration, and the creation and comparison of listening
-versions into one local workflow. The product aims to extract wanted sound,
-including music from finished video, from the finished two-channel stereo mix
-while preserving wanted singing and choir. The application reads its display
-name from `product.json`.
+audio-next is one Windows application for everything done with audio: playing and managing a library, editing, tags and
+artwork, listening history, discovering music, extracting and restoring sound, and comparing and building versions to
+listen to. The name is a working name.
 
-The application is in development. Audio processing and the library stay on this
-machine. External lookups and downloads require explicit permission. The app
-keeps original files read-only and tracks where derived results come from.
-See the [product capability map](docs/PRODUCT.md) for the status of each feature.
+- **Originals stay as they are.** Media files are never changed, and each result keeps where it came from.
+- **It works on your machine.** Audio never leaves the PC, and each lookup or download asks for permission first.
+- **Music from finished video.** The aim is to extract wanted music from the finished stereo mix, keeping the singing.
 
-## Repository layout
+It is in development, and there is no release yet. [The capabilities](docs/PRODUCT.md) say what works and what comes
+next.
 
-- `.agents/` holds the shared development skills.
-- `.claude/` holds Claude settings and skill entry points.
-- `.codex/` holds Codex settings, hooks, and rules.
-- `.githooks/` holds the repository's Git hook entry points.
-- `.github/` holds the CI workflow.
-- `apps/` holds the Tauri and React desktop application.
-- `crates/` holds the Rust core and related workspace crates.
-- `docs/` holds product, development, and decision documentation.
-- `gates/` holds the publication and local deployment checks.
-- `scripts/` holds CI and local development tooling.
-- `tests/` holds repository, gate, and acceptance tests.
-- `workers/` holds the Python separation worker and its dependencies.
+## Build and test
 
-## Build and test on Windows
-
-Use Python 3.11, Node.js with npm, and Rust with Cargo. The Windows CI jobs
-install FFmpeg with `choco install ffmpeg --version=9.1.0 -y --no-progress`.
-
-From `apps/desktop`, build and test the desktop frontend.
+Windows with Python 3.11, Node.js, Rust and FFmpeg.
 
 ```powershell
+cd apps/desktop
 npm ci
 npm run build
 npm test
+npm run demo      # the interface alone, over sample data, at http://127.0.0.1:5174
 ```
 
-From the repository root, run the tester storage test, Rust tests, and Rust lints.
-
 ```powershell
-python -m pip install pytest
-python -B -m pytest -q -p no:cacheprovider tests/test_tester_storage.py
-cargo test --workspace --locked --no-fail-fast
-cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 ```
 
-From `workers/separation`, install and test the worker.
-
 ```powershell
+cd workers/separation
 python -m pip install ".[test]"
 python -m pytest -q
 ```
 
-## Development rules
-
-[AGENTS.md](AGENTS.md) holds the rules and [the skills](.agents/skills/) hold the procedures.
-
 ## Rights
 
-All rights reserved. This repository grants no license to the project code or
-assets. Third-party material remains subject to the terms listed in
-[Third-party notices](THIRD_PARTY_NOTICES.md).
+All rights reserved. This repository grants no license to its code or assets. Third-party material is under the terms
+in the [third-party notices](THIRD_PARTY_NOTICES.md).
