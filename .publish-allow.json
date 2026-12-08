@@ -4,7 +4,6 @@
     ".github/*.json",
     ".github/*.yml",
     "AGENTS.md",
-    "ARCHITECTURE.md",
     "README.md",
     "RIGHTS.md",
     "THIRD_PARTY_NOTICES.md",
@@ -52,7 +51,6 @@
     "workers/*",
     "tests/acceptance/*",
     "docs/PRODUCT.md",
-    "docs/dev/RENAMING.md",
     "CLAUDE.md",
     "docs/adr/*.md"
   ],
@@ -108,7 +106,6 @@
     "tests/gates/test_public_guard.py",
     "tests/gates/test_public_guard_planted.py",
     ".gitattributes",
-    "ARCHITECTURE.md",
     "AGENTS.md",
     "scripts/assemble_candidate.py",
     "scripts/freeze_candidate.py",
@@ -134,9 +131,6 @@
     "gates/ENTRY_POINTS.md",
     "tests/gates/test_entry_points.py",
     "tests/conftest.py",
-    "scripts/product_checks.py",
-    "tests/test_product_checks.py",
-    ".github/product-checks.json",
     "gates/deploy-layout.json",
     "Cargo.lock",
     "Cargo.toml",
@@ -202,7 +196,6 @@
     "crates/an-tags/src/lib.rs",
     "crates/an-tags/tests/tags.rs",
     "docs/PRODUCT.md",
-    "docs/dev/RENAMING.md",
     "product.json",
     "scripts/build_worker_runtime.ps1",
     "scripts/deploy_local.ps1",
@@ -310,7 +303,16 @@
     "apps/desktop/tsconfig.node.json",
     "apps/desktop/src/hooks/use-hotkeys.ts",
     ".agents/skills/worktree-delegation/SKILL.md",
-    ".claude/skills/worktree-delegation/SKILL.md"
+    ".claude/skills/worktree-delegation/SKILL.md",
+    "docs/adr/the-desktop-is-tauri-with-a-rust-core-and-separate-workers.md",
+    ".agents/skills/project-board/SKILL.md",
+    ".claude/skills/project-board/SKILL.md",
+    ".agents/skills/visual-debugging/SKILL.md",
+    ".claude/skills/visual-debugging/SKILL.md",
+    ".agents/skills/speed-up/SKILL.md",
+    ".claude/skills/speed-up/SKILL.md",
+    ".agents/skills/docs/SKILL.md",
+    ".claude/skills/docs/SKILL.md"
   ],
   "approved_paths": {
     "THIRD_PARTY_NOTICES.md": {
@@ -318,16 +320,12 @@
       "reason": "Third-party attribution and licence texts reviewed against local release inputs and the inspected Windows bundle."
     },
     ".github/pull_request_template.md": {
-      "blob_oid": "859edb6503b2eb150a43de368e39d73ede46ba23",
+      "blob_oid": "0236be823e77f5b95577c2c5c809f9a0851654aa",
       "reason": "Pull request template derived from the repository CI and review contract."
     },
     "README.md": {
-      "blob_oid": "6d5eed0606188b91bcd57ffd309875fc4fa905c1",
+      "blob_oid": "877aed896f676ed49e24a31d5e37d459009a5a2a",
       "reason": "Project overview and build commands based on the repository's product and CI documentation."
-    },
-    "docs/dev/DATA_LIFECYCLE.md": {
-      "blob_oid": "fe233d7529bbb995c58bb5f78657b2a617ed8914",
-      "reason": "Content, rights and privacy reviewed; work names replaced by corpus ids and machine paths by environment names (2026-11-11)"
     },
     "apps/desktop/src-tauri/icons/icon.ico": {
       "blob_oid": "4c34ca6ab940b6ab6b6636a88c97fa83760b0130",
@@ -468,6 +466,14 @@
     "workers/separation/vendor/sfc_locoformer/spectral_feature_compression/core/model/model_wrapper.py": {
       "blob_oid": "4103f5ddc90fcd91ee57fcfe270c9b6843657d15",
       "reason": "Owner-reviewed source or asset; see THIRD_PARTY_NOTICES.md where applicable."
+    },
+    ".agents/skills/release/references/runbook.md": {
+      "blob_oid": "fe233d7529bbb995c58bb5f78657b2a617ed8914",
+      "reason": "Content, rights and privacy reviewed; work names replaced by corpus ids and machine paths by environment names (2026-11-11)"
+    },
+    "README.ja.md": {
+      "blob_oid": "b019c46f1a23eb87e0dafff3cb7cf6c53daa6f7a",
+      "reason": "Japanese version of README.md, written for this repository."
     }
   },
   "note": "Candidate patterns use fnmatchcase: star matches slash. Patterns are not approvals. Record code review before adding exact reviewed_code_paths. Individual approvals require path: {blob_oid, reason}; changes invalidate them. Only this policy has a fixed self-path exception; content checks still apply. Binary type exceptions never override priority path exclusions, content rules or the size ceiling. All approval sets start empty."

@@ -9,6 +9,7 @@ AGENTS.md's [Pull requests](../../../AGENTS.md#pull-requests) holds the rules. T
 
 ## 1. Start
 
+- Give the work its issue before the first edit (`project-board`).
 - Work in a worktree of its own, on a branch from `origin/main`:
   `git worktree add -b claude/<name> ../LSS-wt/<name> origin/main`. The publication gate takes a branch named
   `claude/…` or `codex/…`.
@@ -27,7 +28,8 @@ AGENTS.md's [Pull requests](../../../AGENTS.md#pull-requests) holds the rules. T
 Set `LSS_REPO_ROOT` to the worktree and `LSS_AGENT_BRANCH` to its branch, then run
 `C:\ProgramData\DevEnv\gates\gated-gh.cmd push` and
 `gated-gh.cmd pr-create --title "<one sentence>" --body-file <file>`. The body says what changed and why, any behavior
-that changes for the owner, what was checked and what was not.
+that changes for the owner, what was checked and what was not, following `.github/pull_request_template.md`, and ends
+with `Closes #<issue>`.
 
 ## 4. One review
 

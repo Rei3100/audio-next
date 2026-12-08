@@ -11,7 +11,7 @@ read.
 ## 1. Decide what to hand over
 
 - Hand over a task whose files you will not touch while it runs. Keep one that needs decisions you are still making.
-- The local AI comes first: it costs nothing and works while the owner is away. It reads, writes code and runs tests
+- The local AI comes first: it uses no allowance and works while the owner is away. It reads, writes code and runs tests
   in a sandbox without a network. Codex and then Claude take what it cannot do.
 
 ## 2. Write the brief
