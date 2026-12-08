@@ -7,8 +7,6 @@ import tempfile
 
 import pytest
 
-from scripts import devenv_vars
-
 
 STATE_DIRECTORIES = {
     "DEVENV_DEV_STATE": "development",
@@ -22,7 +20,6 @@ STATE_DIRECTORIES = {
     "AN_EVIDENCE_DIR": "evidence",
 }
 CHECKOUT = Path(__file__).resolve().parents[1]
-ORIGINAL_DEV_STATE = pytest.StashKey[dict[str, str]]()
 STATE_CONTROLS = {"DEVENV_TEST_MODE", "DEVENV_PROTECTED_STATE_ROOTS"}
 _original_evidence_home = CHECKOUT
 
@@ -100,11 +97,7 @@ class _ProtectedState:
 def pytest_configure(config):
     global _original_evidence_home
 
-    config.addinivalue_line(
-        "markers", "real_dev_state: allow the real_dev_state fixture to read the original development state"
-    )
     original = {name: os.environ[name] for name in ("DEVENV_DEV_STATE", "LSS_DEV_STATE") if name in os.environ}
-    config.stash[ORIGINAL_DEV_STATE] = original
     state = original.get("DEVENV_DEV_STATE", original.get("LSS_DEV_STATE"))
     _original_evidence_home = Path(state).parent.absolute() if state else CHECKOUT
 
@@ -131,14 +124,6 @@ def pytest_configure(config):
     config.pluginmanager.register(guard)
 
 
-@pytest.fixture
-def real_dev_state(request):
-    if request.node.get_closest_marker("real_dev_state") is None:
-        pytest.fail("The real_dev_state fixture requires @pytest.mark.real_dev_state")
-    original = devenv_vars.get("DEV_STATE", request.config.stash[ORIGINAL_DEV_STATE])
-    return Path(original).resolve() if original else CHECKOUT / ".state"
-
-
 @pytest.fixture(autouse=True)
 def _former_variable_names_only(monkeypatch):
     """Tests set and clear the former LSS_ names; inherited DEVENV_ copies would disagree.
@@ -159,10 +144,3 @@ def former_state_names_only(monkeypatch):
     for name in (*STATE_DIRECTORIES, *STATE_CONTROLS):
         if name.startswith("DEVENV_"):
             monkeypatch.delenv(name, raising=False)
-
-
-@pytest.fixture
-def unconfigured_dev_state(monkeypatch):
-    """Let a test-supplied checkout use its own .state fallback."""
-    for name in ("DEVENV_DEV_STATE", "LSS_DEV_STATE"):
-        monkeypatch.delenv(name, raising=False)

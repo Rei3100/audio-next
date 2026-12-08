@@ -4,7 +4,7 @@ Usage: python -B scripts/storage_sweep.py [--apply]
 
 Without --apply it only says what it would remove. It removes, once nothing in it was written for three days:
 - a worktree with nothing but committed work and files a tool writes again, whose commit is on main or is the head of a merged pull request;
-- a Cargo target folder that CARGO_TARGET_DIR does not name, and the temporary folders of tests, in the work root (DEVENV_WORK_ROOT);
+- a Cargo target folder that CARGO_TARGET_DIR does not name, and the temporary folders of tests, in the work root (LSS_WORK_ROOT);
 - an unpacked copy of the application made for acceptance whose models the installed application also holds.
 
 A folder that holds a link or a junction is kept, because removing it could reach what the link points to.
@@ -25,8 +25,6 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from scripts import devenv_vars
 
 IDLE_DAYS = 3
 GATE_MANIFEST = Path(r"C:\ProgramData\DevEnv\gates\gates-manifest.json")
@@ -146,7 +144,8 @@ def sweep(work, deploy_root, repo, *, apply, now=None):
                 elif apply:
                     remove(path)
                 yield row | {"status": "removed" if apply else "would remove"}
-            except ValueError as error:
+            except (ValueError, PermissionError) as error:
+                # A test that ran under the agent's sandbox account leaves folders that this account cannot read.
                 yield row | {"status": "kept", "reason": str(error)}
             except (OSError, subprocess.SubprocessError) as error:
                 yield row | {"status": "error", "reason": str(error)}
@@ -156,7 +155,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
-    work, state = Path(devenv_vars.get("WORK_ROOT")), Path(devenv_vars.get("DEV_STATE"))
+    work, state = Path(os.environ["LSS_WORK_ROOT"]), Path(os.environ["LSS_DEV_STATE"])
     deploy_root = Path(json.loads(GATE_MANIFEST.read_text(encoding="utf-8-sig"))["deploy_root"])
     failed = False
     with (state / "storage-sweep.jsonl").open("a", encoding="utf-8") as log:

@@ -1,4 +1,0 @@
-#!/bin/sh
-# Older hooksPath configurations use the same staged publication guard.
-HERE=$(cd "$(dirname "$0")" && pwd)
-exec sh "$HERE/../../.githooks/pre-commit" "$@"
