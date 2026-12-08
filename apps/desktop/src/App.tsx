@@ -1,4 +1,5 @@
 import { TesterTools } from '@/components/app/tester-tools'
+import { useHotkeys } from '@/hooks/use-hotkeys'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -165,21 +166,6 @@ export function App() {
   }, [draft, composing, query])
 
   useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (event.ctrlKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        if (search.current) search.current.focus()
-        else {
-          focusSearch.current = true
-          setScreen('library')
-        }
-      }
-    }
-    window.addEventListener('keydown', shortcut)
-    return () => window.removeEventListener('keydown', shortcut)
-  }, [])
-
-  useEffect(() => {
     if (screen === 'library' && focusSearch.current) {
       focusSearch.current = false
       search.current?.focus()
@@ -240,6 +226,35 @@ export function App() {
   function play(track: TrackRow) {
     runPlayer(() => desktop.play(track.id, query, view, track.sourceLocation?.fileId))
   }
+
+  function togglePlay() {
+    if (playing) runPlayer(desktop.pause)
+    else if (now) runPlayer(desktop.resume)
+    else if (selection) play(selection)
+  }
+
+  function seekBy(ms: number) {
+    if (!playback || !now?.durationMs) return
+    const target = Math.max(0, Math.min(now.durationMs - 1, playback.positionMs + ms))
+    runPlayer(() => desktop.seek(target))
+  }
+
+  useHotkeys({
+    'mod+k': () => {
+      if (search.current) search.current.focus()
+      else {
+        focusSearch.current = true
+        setScreen('library')
+      }
+    },
+    space: togglePlay,
+    arrowleft: () => seekBy(-5000),
+    arrowright: () => seekBy(5000),
+    'shift+arrowleft': () => seekBy(-30_000),
+    'shift+arrowright': () => seekBy(30_000),
+    p: () => { if (playback?.hasPrevious) runPlayer(desktop.previous) },
+    n: () => { if (playback?.upcoming) runPlayer(desktop.next) },
+  })
 
   function changeSection(next: ViewSection) {
     if (next === section && view?.kind !== 'album' && view?.kind !== 'artist' && view?.kind !== 'source') return
@@ -314,11 +329,7 @@ export function App() {
       state={playback && { ...playback, track: now }}
       revision={revision} openNow={() => setScreen('now')}
       busy={playBusy} hasSelection={selection !== null}
-      toggle={() => {
-        if (playing) runPlayer(desktop.pause)
-        else if (now) runPlayer(desktop.resume)
-        else if (selection) play(selection)
-      }}
+      toggle={togglePlay}
       previous={() => runPlayer(desktop.previous)}
       next={() => runPlayer(desktop.next)}
       seek={value => runPlayer(() => desktop.seek(value))}

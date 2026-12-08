@@ -419,7 +419,8 @@
     "apps/desktop/src/pages/tags.tsx",
     "apps/desktop/src/source-text.test.ts",
     "apps/desktop/tsconfig.app.json",
-    "apps/desktop/tsconfig.node.json"
+    "apps/desktop/tsconfig.node.json",
+    "apps/desktop/src/hooks/use-hotkeys.ts"
   ],
   "approved_paths": {
     "tests/idle_local_ai_inputs/95e2084/scripts/dev_quiet_mode.py": {

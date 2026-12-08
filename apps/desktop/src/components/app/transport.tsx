@@ -1,7 +1,9 @@
 import { ListMusic, Pause, Play, SkipBack, SkipForward, Volume2, X } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { desktop, type PlaybackState, type TrackRow } from '@/lib/api'
 import { duration } from '@/lib/format'
 import { Cover } from '@/pages/library/listening'
@@ -44,12 +46,12 @@ export function Transport({ state, revision, busy, hasSelection, openNow, toggle
     </button>
     <div className="flex min-w-0 flex-col items-center gap-1">
       <div className="flex items-center gap-1.5">
-        <Button variant="ghost" size="icon" aria-label="前の曲" disabled={busy || !state?.hasPrevious} onClick={previous}><SkipBack className="fill-current" /></Button>
-        <Button size="icon-lg" className="rounded-full" aria-label={playing ? '一時停止' : '再生'}
+        <Hint label="前の曲" keys="P"><Button variant="ghost" size="icon" aria-label="前の曲" disabled={busy || !state?.hasPrevious} onClick={previous}><SkipBack className="fill-current" /></Button></Hint>
+        <Hint label={playing ? '一時停止' : '再生'} keys="Space"><Button size="icon-lg" className="rounded-full" aria-label={playing ? '一時停止' : '再生'}
           disabled={busy || (!track && !hasSelection)} onClick={toggle}>
           {playing ? <Pause className="fill-current" /> : <Play className="translate-x-px fill-current" />}
-        </Button>
-        <Button variant="ghost" size="icon" aria-label="次の曲" data-testid="transport-next" disabled={busy || !upcoming} onClick={next}><SkipForward className="fill-current" /></Button>
+        </Button></Hint>
+        <Hint label="次の曲" keys="N"><Button variant="ghost" size="icon" aria-label="次の曲" data-testid="transport-next" disabled={busy || !upcoming} onClick={next}><SkipForward className="fill-current" /></Button></Hint>
       </div>
       <div className="seek tabular flex w-full max-w-xl items-center gap-2.5 text-[11px] text-muted-foreground">
         <span className="w-10 text-right">{duration(position)}</span>
@@ -94,6 +96,13 @@ export function Transport({ state, revision, busy, hasSelection, openNow, toggle
       <Queue state={state} revision={revision} busy={busy} remove={remove} />
     </div>
   </footer>
+}
+
+function Hint({ label, keys, children }: { label: string; keys: string; children: ReactNode }) {
+  return <Tooltip>
+    <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <TooltipContent>{label} <Kbd>{keys}</Kbd></TooltipContent>
+  </Tooltip>
 }
 
 function Queue({ state, revision, busy, remove }: Pick<TransportProps, 'state' | 'revision' | 'busy' | 'remove'>) {

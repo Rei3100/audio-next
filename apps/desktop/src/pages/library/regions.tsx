@@ -57,6 +57,16 @@ export function Regions({ trackId, sampleRate, durationSamples }: {
     }
   }
 
+  /** Takes the position of this track's playback, so that a span can be marked by ear. */
+  function mark(set: (time: string) => void, rate: number) {
+    void desktop.playbackState().then(state => {
+      if (state.track?.id === trackId) {
+        setError(null)
+        set(timecode(state.positionMs * rate / 1000, rate))
+      } else setError('この曲を再生すると、今の位置を入れられます。')
+    }).catch(reason => setError(String(reason)))
+  }
+
   function play(regionId: number) {
     setError(null)
     void desktop.playRegion(trackId, regionId).catch(reason => {
@@ -76,6 +86,10 @@ export function Regions({ trackId, sampleRate, durationSamples }: {
       </label>
       <Button type="submit" variant="outline" disabled={!bounds || !regions || busy}>範囲を保存</Button>
     </form>
+    <div className="flex gap-2">
+      <Button type="button" variant="ghost" size="sm" onClick={() => mark(setStart, sampleRate)}>今の位置を開始に</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => mark(setEnd, sampleRate)}>今の位置を終了に</Button>
+    </div>
     {regions?.map(region => <div key={region.id} className="flex items-center justify-between gap-2">
       <span className="tabular">{timecode(region.startSample, sampleRate)} – {timecode(region.endSample, sampleRate)}</span>
       <Button type="button" variant="ghost" size="sm" onClick={() => play(region.id)}><Play />再生</Button>
