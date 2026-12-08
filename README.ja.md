@@ -12,7 +12,7 @@ audio-next は、音に関することを全部1つでできる Windows のア�
 
 ## ビルドとテスト
 
-Windows と Python 3.11、Node.js、Rust、FFmpeg が必要です。
+Windows と Python 3.11、Node.js、Rust、FFmpeg が必要です。どのブロックもリポジトリのルートから始めます。
 
 ```powershell
 cd apps/desktop

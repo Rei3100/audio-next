@@ -324,7 +324,7 @@
       "reason": "Pull request template derived from the repository CI and review contract."
     },
     "README.md": {
-      "blob_oid": "172d20ca50248782635daa954d0986393242ae77",
+      "blob_oid": "877aed896f676ed49e24a31d5e37d459009a5a2a",
       "reason": "Project overview and build commands based on the repository's product and CI documentation."
     },
     "apps/desktop/src-tauri/icons/icon.ico": {
@@ -472,7 +472,7 @@
       "reason": "Content, rights and privacy reviewed; work names replaced by corpus ids and machine paths by environment names (2026-11-11)"
     },
     "README.ja.md": {
-      "blob_oid": "6d46875bb4a49a5b53ca85734ef6b511fcbf867b",
+      "blob_oid": "b019c46f1a23eb87e0dafff3cb7cf6c53daa6f7a",
       "reason": "Japanese version of README.md, written for this repository."
     }
   },

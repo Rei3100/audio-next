@@ -15,7 +15,7 @@ next.
 
 ## Build and test
 
-Windows with Python 3.11, Node.js, Rust and FFmpeg.
+Windows with Python 3.11, Node.js, Rust and FFmpeg. Each block starts from the repository root.
 
 ```powershell
 cd apps/desktop
