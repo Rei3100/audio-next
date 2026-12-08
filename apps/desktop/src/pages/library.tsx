@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { desktop, type LibraryView, type TrackDetails, type TrackRow } from '@/lib/api'
 import { audioFormat, duration, unknown } from '@/lib/format'
-import { DerivedResults, ExtractDialog } from '@/components/app/extract'
+import { DerivedResults, ExtractDialog, type ExtractionSource } from '@/components/app/extract'
 import { HEADER_HEIGHT, PAGE_SIZE, pageOffset, trackWindowOptions, windowOffsets } from '@/lib/track-window'
 import { LibraryGroups, SourceGroups } from '@/pages/library/groups'
 import { Cover, ListeningHistory } from '@/pages/library/listening'
@@ -50,13 +50,13 @@ interface LibraryProps {
 
 export function Library(props: LibraryProps) {
   const { section, view, changeSection, chooseView, revision, historyRevision, query, selection } = props
-  const [extractTrack, setExtractTrack] = useState<TrackRow | null>(null)
+  const [extractSource, setExtractSource] = useState<ExtractionSource | null>(null)
   useEffect(() => {
-    if (!props.visible) setExtractTrack(null)
+    if (!props.visible) setExtractSource(null)
   }, [props.visible])
 
   function openTrack(track: TrackRow) {
-    if (track.extractionOnly) setExtractTrack(track)
+    if (track.extractionOnly) setExtractSource({ track, region: null })
     else props.play(track)
   }
 
@@ -75,10 +75,10 @@ export function Library(props: LibraryProps) {
     </aside>
     {view === null && section === 'source' ? <SourceGroups key={revision} choose={chooseView} />
       : grouped ? <LibraryGroups key={key} albums={section === 'album'} query={query} revision={revision} choose={chooseView} />
-      : <TrackList key={key} {...props} activateTrack={openTrack} extract={setExtractTrack} />}
+      : <TrackList key={key} {...props} activateTrack={openTrack} extract={track => setExtractSource({ track, region: null })} />}
     <Inspector track={selection} enqueue={props.enqueue} visible={props.visible} openJobs={props.openJobs}
       playDerived={props.playDerived} historyRevision={historyRevision}
-      extractTrack={extractTrack} setExtractTrack={setExtractTrack} />
+      extractSource={extractSource} setExtractSource={setExtractSource} />
   </>
 }
 
@@ -300,10 +300,10 @@ function TrackList({ query, view, section, changeSection, selectedIds, selectIds
     </main>
 }
 
-function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevision, extractTrack, setExtractTrack }: Pick<LibraryProps, 'enqueue' | 'visible' | 'openJobs' | 'playDerived' | 'historyRevision'> & {
+function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevision, extractSource, setExtractSource }: Pick<LibraryProps, 'enqueue' | 'visible' | 'openJobs' | 'playDerived' | 'historyRevision'> & {
   track: TrackRow | null
-  extractTrack: TrackRow | null
-  setExtractTrack: (track: TrackRow | null) => void
+  extractSource: ExtractionSource | null
+  setExtractSource: (source: ExtractionSource | null) => void
 }) {
   const [tab, setTab] = useState<Tab>('版')
   const [details, setDetails] = useState<TrackDetails | null>(null)
@@ -328,8 +328,8 @@ function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevi
   const detail = details?.id === id ? details : null
   const location = track?.sourceLocation ?? detail
   return <aside className="inspector panel" aria-label="選択中の曲">
-    {visible && extractTrack && <ExtractDialog track={extractTrack} close={() => setExtractTrack(null)}
-      openJobs={id => { setTab('派生'); setExtractTrack(null); openJobs(id) }} />}
+    {visible && extractSource && <ExtractDialog source={extractSource} close={() => setExtractSource(null)}
+      openJobs={id => { setTab('派生'); setExtractSource(null); openJobs(id) }} />}
     <div className="track-summary">
       {track && <div className="overflow-hidden rounded-xl border"><Cover trackId={track.id} /></div>}
       {track ? <>
@@ -342,7 +342,7 @@ function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevi
           <Badge variant="secondary">{audioFormat(track)}</Badge><Badge variant="outline">原本は変更なし</Badge>
         </div>
         {!track.extractionOnly && <Button variant="outline" onClick={() => enqueue(track)}><ListPlus />再生キューに追加</Button>}
-        <Button data-testid="extract-open" onClick={() => setExtractTrack(track)}><AudioLines />欲しい音を取り出す</Button>
+        <Button data-testid="extract-open" onClick={() => setExtractSource({ track, region: null })}><AudioLines />欲しい音を取り出す</Button>
       </> : <div className="secondary">曲を選ぶと詳細を表示します。</div>}
     </div>
     <div className="tabs" role="tablist" aria-label="詳細">
@@ -366,10 +366,10 @@ function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevi
           <div className="muted format">同じ曲の版（録音・盤・ファイルを区別）</div>
           <div className="detail-card"><i className="dot" /><div><strong>原本</strong><div className="muted format">{audioFormat(track)}</div></div></div>
           <span className="muted">別の録音や盤との関係は未確認です。</span>
-          {visible && <Regions key={track.id} trackId={track.id}
+          {visible && <Regions key={track.id} trackId={track.id} extract={region => setExtractSource({ track, region })}
             sampleRate={detail?.sampleRate ?? null} durationSamples={detail?.durationSamples ?? null} />}
         </>}
-        {tab === '派生' && visible && <DerivedResults key={track.id} trackId={track.id} play={playDerived} />}
+        {tab === '派生' && visible && <DerivedResults key={track.id} track={track} play={playDerived} />}
         {tab === 'タグ' && <dl className="metadata">
           <dt>タイトル</dt><dd>{track.title}</dd>
           <dt>アーティスト</dt><dd>{track.artist ?? unknown}</dd>

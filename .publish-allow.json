@@ -313,7 +313,9 @@
     ".agents/skills/speed-up/SKILL.md",
     ".claude/skills/speed-up/SKILL.md",
     ".agents/skills/docs/SKILL.md",
-    ".claude/skills/docs/SKILL.md"
+    ".claude/skills/docs/SKILL.md",
+    "crates/an-core/migrations/008_extraction_regions.sql",
+    "crates/an-core/migrations/009_chosen_versions.sql"
   ],
   "approved_paths": {
     "THIRD_PARTY_NOTICES.md": {

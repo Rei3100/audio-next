@@ -1,14 +1,14 @@
 use super::{Result, encode_path, params, source_from_row};
-use crate::{AudioInfo, Catalogue, Source, audio::probe, catalogue::milliseconds};
+use crate::{AudioInfo, Catalogue, NativeAudio, Source, audio::probe, catalogue::milliseconds};
 
 use std::{
     env, fs,
-    io::{self, BufRead, BufReader, Read, Write},
+    io::{self, BufRead, BufReader, BufWriter, Read, Write},
     path::{Component, Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{Arc, Condvar, Mutex, mpsc},
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use rusqlite::OptionalExtension;
@@ -142,7 +142,10 @@ fn remove_orphan(path: &Path) {
     if let Err(error) = fs::remove_dir_all(path)
         && error.kind() != io::ErrorKind::NotFound
     {
-        eprintln!("Could not remove an unregistered extraction directory: {:?}", error.kind());
+        eprintln!(
+            "Could not remove an unregistered extraction directory: {:?}",
+            error.kind()
+        );
     }
 }
 
@@ -196,10 +199,7 @@ fn run_queue(
         if outcome.is_err() {
             observe("extraction_failed", Some(id));
         } else {
-            observe(
-                "extraction_finished",
-                Some(id),
-            );
+            observe("extraction_finished", Some(id));
         }
     }
 }
@@ -212,9 +212,17 @@ enum Finish {
 
 struct Input {
     source: Source,
-    hash: Vec<u8>,
+    hash: [u8; 32],
     request: String,
     destination: PathBuf,
+    region: Option<RegionInput>,
+}
+
+#[derive(serde::Serialize)]
+struct RegionInput {
+    start_sample: i64,
+    end_sample: i64,
+    sample_rate: u32,
 }
 
 /// Check existing directory targets (including junctions) before creating anything under them.
@@ -792,10 +800,20 @@ fn run_job(
     control: &Mutex<Control>,
 ) -> Result<Finish> {
     let input = catalogue.conn.query_row(
-        "SELECT j.input_path, j.archive_entry, j.archive_index, c.content_hash, j.request, j.output_dir
+        "SELECT j.input_path, j.archive_entry, j.archive_index, c.content_hash, j.request, j.output_dir,
+         j.region_id, j.range_start, j.range_end, c.sample_rate
          FROM extraction_job j JOIN content c ON c.id = j.content_id WHERE j.id = ?1",
-        [id], |row| Ok(Input { source: source_from_row(row, 0)?, hash: row.get(3)?,
-            request: row.get(4)?, destination: row.get::<_, String>(5)?.into() }))?;
+        [id], |row| {
+            let region = if row.get::<_, Option<i64>>(6)?.is_some() {
+                Some(RegionInput {
+                    start_sample: row.get(7)?, end_sample: row.get(8)?, sample_rate: row.get(9)?,
+                })
+            } else {
+                None
+            };
+            Ok(Input { source: source_from_row(row, 0)?, hash: row.get(3)?,
+                request: row.get(4)?, destination: row.get::<_, String>(5)?.into(), region })
+        })?;
     if stop_requested(catalogue, id)? {
         return Ok(Finish::Stopped);
     }
@@ -804,11 +822,32 @@ fn run_job(
         .tempdir_in(staging)?;
     event(catalogue, id, "preparing_input", &Value::Null)?;
     let (path, sha) = prepare_input(&input, attempt.path())?;
-    if control.lock().unwrap().closing {
-        return Ok(Finish::Interrupted);
+    let preparation_status = || -> Result<Option<Finish>> {
+        if control.lock().unwrap().closing {
+            return Ok(Some(Finish::Interrupted));
+        }
+        Ok(stop_requested(catalogue, id)?.then_some(Finish::Stopped))
+    };
+    if let Some(status) = preparation_status()? {
+        return Ok(status);
     }
-    if stop_requested(catalogue, id)? {
-        return Ok(Finish::Stopped);
+    let bounds = serde_json::to_value(&input.region)?;
+    let mut region_request = bounds.clone();
+    if let Some(region) = &input.region {
+        let clip = attempt.path().join("region.wav");
+        if let Some(status) = write_region(
+            &input.source,
+            &input.hash,
+            region,
+            &clip,
+            preparation_status,
+        )? {
+            return Ok(status);
+        }
+        region_request["path"] = json!(unicode_path(&clip)?);
+        if let Some(status) = preparation_status()? {
+            return Ok(status);
+        }
     }
 
     let output = attempt.path().join("output");
@@ -819,7 +858,7 @@ fn run_job(
     let request_id = id.to_string();
     worker.send(
         json!({"v":1,"op":"extract","id":request_id,"input":unicode_path(&path)?,
-        "sounds":[input.request],"output_dir":unicode_path(&output)?}),
+        "sounds":[input.request],"output_dir":unicode_path(&output)?,"region":region_request}),
     )?;
     let mut cancelled = false;
     loop {
@@ -869,6 +908,10 @@ fn run_job(
                     Some("ok") => {
                         if message["input_sha256"] != sha {
                             return Err("Worker input differs from the queued content".into());
+                        }
+                        if input.region.is_some() && message["provenance"]["input_region"] != bounds
+                        {
+                            return Err("Worker did not confirm the queued sample range".into());
                         }
                         event(catalogue, id, "registering", &Value::Null)?;
                         publish(catalogue, id, &output, &input.destination, &message)?;
@@ -925,10 +968,84 @@ fn prepare_input(input: &Input, staging: &Path) -> Result<(PathBuf, String)> {
         let size = chunk.len();
         reader.consume(size);
     }
-    if blake.finalize().as_bytes().as_slice() != input.hash {
+    if blake.finalize().as_bytes() != &input.hash {
         return Err("Input content changed since it was registered".into());
     }
     Ok((path, format!("{:x}", sha.finalize())))
+}
+
+fn write_region(
+    source: &Source,
+    hash: &[u8; 32],
+    region: &RegionInput,
+    clip: &Path,
+    status: impl Fn() -> Result<Option<Finish>>,
+) -> Result<Option<Finish>> {
+    // Decode on the same gapless, native sample timeline used for audition.
+    let entry = match source {
+        Source::File(_) => None,
+        Source::ZipEntry { index, entry, .. } => Some((*index, entry.as_str())),
+    };
+    let start = u64::try_from(region.start_sample)?;
+    let end = u64::try_from(region.end_sample)?;
+    let mut audio = NativeAudio::open(source.path(), entry, start, Some(hash))?;
+    let (rate, channels) = audio.format();
+    if audio.start() != start || rate != region.sample_rate {
+        return Err("Audio no longer matches the saved sample range".into());
+    }
+    let frames = end
+        .checked_sub(start)
+        .filter(|&frames| frames > 0)
+        .ok_or("Invalid region bounds")?;
+    let frame_bytes = channels * 4;
+    let data_bytes = u32::try_from(
+        frames
+            .checked_mul(u64::from(frame_bytes))
+            .ok_or("Region is too large for a WAV clip")?,
+    )?;
+    let riff_size = data_bytes
+        .checked_add(48)
+        .ok_or("Region is too large for a WAV clip")?;
+    let byte_rate = rate
+        .checked_mul(u32::from(frame_bytes))
+        .ok_or("Invalid WAV byte rate")?;
+    let mut writer = BufWriter::new(fs::File::create(clip)?);
+    writer.write_all(b"RIFF")?;
+    writer.write_all(&riff_size.to_le_bytes())?;
+    writer.write_all(b"WAVEfmt ")?;
+    writer.write_all(&16u32.to_le_bytes())?;
+    writer.write_all(&3u16.to_le_bytes())?; // IEEE float PCM, as returned by NativeAudio.
+    writer.write_all(&channels.to_le_bytes())?;
+    writer.write_all(&rate.to_le_bytes())?;
+    writer.write_all(&byte_rate.to_le_bytes())?;
+    writer.write_all(&frame_bytes.to_le_bytes())?;
+    writer.write_all(&32u16.to_le_bytes())?;
+    writer.write_all(b"fact")?;
+    writer.write_all(&4u32.to_le_bytes())?;
+    writer.write_all(&u32::try_from(frames)?.to_le_bytes())?;
+    writer.write_all(b"data")?;
+    writer.write_all(&data_bytes.to_le_bytes())?;
+
+    let mut remaining = u64::from(data_bytes / 4);
+    let mut next_poll = Instant::now() + POLL;
+    while remaining > 0 {
+        if Instant::now() >= next_poll {
+            if let Some(status) = status()? {
+                return Ok(Some(status));
+            }
+            next_poll = Instant::now() + POLL;
+        }
+        let samples = audio
+            .read()?
+            .ok_or("Audio ended before the region end sample")?;
+        let count = remaining.min(samples.len() as u64) as usize;
+        for sample in &samples[..count] {
+            writer.write_all(&sample.to_le_bytes())?;
+        }
+        remaining -= count as u64;
+    }
+    writer.flush()?;
+    Ok(None)
 }
 
 #[derive(Deserialize)]

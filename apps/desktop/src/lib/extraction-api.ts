@@ -25,6 +25,8 @@ export interface Job {
   archiveEntry: string | null
   rangeStart: number | null
   rangeEnd: number | null
+  regionId: number | null
+  sampleRate: number | null
   outputDir: string
   createdAt: number
   startedAt: number | null
@@ -38,16 +40,19 @@ export interface ExtractionResult {
   id: number
   label: string
   status: 'done' | 'none' | 'held' | 'unsupported'
+  chosen: boolean
   details?: { reason?: string }
 }
 
 export const extraction = {
-  submit: (trackId: number, request: string) => invoke<number>('submit_extraction', { trackId, request }),
+  submit: (trackId: number, request: string, regionId: number | null) =>
+    invoke<number>('submit_extraction', { trackId, request, regionId }),
   queue: () => invoke<{ paused: boolean, jobs: Job[] }>('extraction_queue'),
   pause: (paused: boolean) => invoke<void>('set_extraction_paused', { paused }),
   cancel: (id: number) => invoke<void>('cancel_extraction', { id }),
   retry: (id: number) => invoke<void>('retry_extraction', { id }),
   results: (trackId: number) => invoke<ExtractionResult[]>('extraction_results', { trackId }),
+  choose: (trackId: number, resultId: number | null) => invoke<void>('choose_version', { trackId, resultId }),
   play: (id: number) => invoke<void>('play_extraction', { id }),
 }
 

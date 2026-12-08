@@ -90,6 +90,28 @@ def _item(request, status: str, **details) -> dict:
     return item
 
 
+def _native_region(raw_request: dict) -> tuple[Path | None, dict]:
+    region = raw_request.get("region")
+    if region is None:
+        return None, {}
+    if not isinstance(region, dict):
+        raise InvalidJob("region must specify a local clip and native sample bounds")
+    clip = region.get("path")
+    if not isinstance(clip, str) or "\0" in clip or not Path(clip).is_absolute():
+        raise InvalidJob("region path must be absolute")
+    bounds = {key: region.get(key) for key in ("start_sample", "end_sample", "sample_rate")}
+    start, end, rate = bounds.values()
+    if not all(type(value) is int for value in bounds.values()) or not (0 <= start < end and rate > 0):
+        raise InvalidJob("region must have valid native sample bounds")
+    path = Path(clip)
+    if not path.is_file():
+        raise InvalidInput("Region clip must be a readable local file")
+    info = sf.info(path)
+    if info.frames != end - start or info.samplerate != rate:
+        raise InvalidInput("Region clip does not match the requested sample bounds")
+    return path, bounds
+
+
 def _serialize(path: Path, audio: np.ndarray, rate: int, source_subtype: str) -> dict:
     if not np.isfinite(audio).all():
         raise extract.ExtractionError("Output contains non-finite samples")
@@ -127,6 +149,7 @@ class ExtractionJob:
 
         checkpoint()
         source, destination, sounds = _request_values(raw_request)
+        clip, bounds = _native_region(raw_request)
         report("preparing_input")
         initial_hash = _digest(source, checkpoint, lambda done, total: report(
             "hashing_input", completed_bytes=done, total_bytes=total))
@@ -157,8 +180,10 @@ class ExtractionJob:
                 "worker_version": __version__,
                 "implementation_sha256": self.implementation_sha256,
             }
+            if clip is not None:
+                provenance["input_region"] = bounds
             try:
-                decoded, preparation, stream = prepare_input(source, scratch, checkpoint)
+                decoded, preparation, stream = prepare_input(source, scratch, checkpoint, region=clip)
             except InputHeld as held:
                 reason = str(held)
                 provenance.update(input_preparation="ffprobe_held", input_hold_reason=reason, requests=sounds)
