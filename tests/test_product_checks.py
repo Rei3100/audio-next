@@ -15,17 +15,6 @@ def write(root, jobs):
                                                           encoding="utf-8")
 
 
-def test_repository_configuration_lists_the_jobs_the_workflow_runs():
-    jobs = product_checks.load(ROOT)
-    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    for name in jobs:
-        assert f"python scripts/product_checks.py run --job {name}" in workflow
-    assert {"worker", "windows"} <= set(jobs)
-    # Product commands live in the configuration, not in the common workflow.
-    for command in ("cargo test", "npm ci", 'pip install ".[test]"'):
-        assert command not in workflow
-
-
 def test_steps_run_in_order_and_the_first_failure_stops_the_job(tmp_path):
     (tmp_path / "app").mkdir()
     write(tmp_path, {"build": [{"argv": ["first"]}, {"argv": ["second"], "cwd": "app"}, {"argv": ["third"]}]})

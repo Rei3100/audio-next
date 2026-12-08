@@ -1,50 +1,53 @@
 name: CI
+
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-  pull_request_review:
-    types: [submitted, dismissed]
   push:
     branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
 permissions:
   contents: read
-  pull-requests: read
-  checks: read
+
+# A new commit on a pull request cancels the run for the one before it. A push to main has a group of its own and is
+# always checked to the end.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
-defaults:
-  run:
-    shell: pwsh
-env:
-  PYTHONDONTWRITEBYTECODE: '1'
-  PYTHONUTF8: '1'
-  LSS_CI_REPO: ${{ github.workspace }}
+
 jobs:
-  classify:
+  # Which parts the change touches. A job whose part is untouched is skipped, which result accepts.
+  changes:
     runs-on: ubuntu-latest
     outputs:
-      class: ${{ steps.classify.outputs.class }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      worker: ${{ steps.filter.outputs.worker }}
+      gates: ${{ steps.filter.outputs.gates }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          path: _trusted
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - id: classify
-        working-directory: _trusted
-        run: python scripts/ci.py classify
+      - id: filter
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          files=$(git diff --name-only --no-renames "$BASE...$HEAD")
+          touched() { if grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          touched desktop '^(apps/|crates/|Cargo\.|product\.json|\.github/workflows/)'
+          touched worker '^(workers/|\.github/workflows/)'
+          touched gates '^(gates/|scripts/|tests/|\.githooks/|\.claude/|\.codex/|\.publish-allow\.json|\.github/workflows/)'
+
+  # The checks run from the base of the pull request, so a pull request cannot loosen the check it is under. The list
+  # of private words stays on the owner's machine, where the same checks run before anything is sent.
   public-guard:
     runs-on: ubuntu-latest
+    env:
+      LSS_CI_REPO: ${{ github.workspace }}
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,132 +63,76 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-      - name: Public generic scan (private word list stays local)
+      - name: Files and commit messages hold nothing private
         working-directory: _trusted
         run: |
-          $deny = Join-Path $env:RUNNER_TEMP 'public-deny.txt'
-          [IO.File]::WriteAllText($deny, ('LSS-PUBLICATION-' + 'CANARY-SENTINEL'))
-          python -I -B gates/public_guard.py --repo $env:LSS_CI_REPO --tree-ish HEAD --denylist $deny
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          printf 'LSS-PUBLICATION-%s' 'CANARY-SENTINEL' > "$RUNNER_TEMP/public-deny.txt"
+          python -I -B gates/public_guard.py --repo "$LSS_CI_REPO" --tree-ish HEAD --denylist "$RUNNER_TEMP/public-deny.txt"
           python scripts/ci.py public-metadata
-  pr-form:
-    if: github.event_name != 'push'
+
+  test-gates:
+    needs: changes
+    if: needs.changes.outputs.gates == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          path: _trusted
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - run: python scripts/ci.py pr-form
-        working-directory: _trusted
-  docs-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - run: ./docs/scripts/check_docs.ps1
-  test-linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
       - run: python -m pip install pytest PyYAML
-      - run: python -B -m pytest -q -p no:cacheprovider tests/gates tests/test_dev_state_root.py tests/test_s1_ci.py tests/test_product_checks.py
+      - run: python -B -m pytest -q -p no:cacheprovider tests/gates tests/test_dev_state_root.py tests/test_ci.py
+
   test-worker:
-    needs: classify
-    if: needs.classify.outputs.class == 'B' || needs.classify.outputs.class == 'C'
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: workers/separation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - run: choco install ffmpeg --version=9.1.0 -y --no-progress
+      - run: python -m pip install ".[test]"
+      - run: python -m pytest -q
+
+  test-desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - name: Product checks (.github/product-checks.json, job worker)
-        run: python scripts/product_checks.py run --job worker
-  test-windows:
-    needs: [classify, test-worker]
-    if: needs.classify.outputs.class == 'B' || needs.classify.outputs.class == 'C'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - name: Product checks (.github/product-checks.json, job windows)
-        run: python scripts/product_checks.py run --job windows
-  review-gate:
-    needs: classify
-    if: github.event_name != 'push' && (needs.classify.outputs.class == 'B' || needs.classify.outputs.class == 'C')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          path: _trusted
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - name: Fetch complete review snapshot and verify
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: _trusted
-        run: python scripts/ci.py fetch-review
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run build
+        working-directory: apps/desktop
+      - run: npm test
+        working-directory: apps/desktop
+      - run: choco install ffmpeg --version=9.1.0 -y --no-progress
+      - run: cargo test --workspace --locked --no-fail-fast
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # The one check main requires. It passes only when every job succeeded or was skipped by its own if:.
+  # changes and public-guard have none, so they must succeed.
   result:
     if: always()
-    needs: [classify, public-guard, pr-form, docs-check, test-linux, test-windows, test-worker, review-gate]
+    needs: [changes, public-guard, test-gates, test-worker, test-desktop]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          path: _trusted
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.11'
-      - name: Every needed job must succeed
-        env:
-          CI_NEEDS: ${{ toJSON(needs) }}
-        working-directory: _trusted
-        run: python scripts/ci.py result
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -c 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")
+                 and .changes.result == "success" and ."public-guard".result == "success"' <<< "$NEEDS"

@@ -1,11 +1,11 @@
 ---
-name: lss-release
-description: Prepare or resume an LSS release from exact package identities and existing acceptance receipts. Use for candidate build, freeze, independent verification, deployment or rollback requests, not ordinary development changes.
+name: release
+description: Build, install or roll back the application on this machine (インストール、リリース、元の版に戻す). Prepare or resume a release from exact package identities and existing acceptance receipts. Use for candidate build, freeze, independent verification, deployment or rollback requests, not ordinary development changes.
 ---
 
-# LSS release continuation
+# Release
 
-Paths are relative to the checkout root. Read "Prepare a local release" in `docs/dev/DATA_LIFECYCLE.md` for the maintained commands and `docs/dev/AGENT_PLAYBOOK.md` for lane ownership. This skill chooses where to resume; the runbook owns the release procedure.
+Paths are relative to the checkout root. Read "Prepare a local release" in `docs/dev/DATA_LIFECYCLE.md` for the maintained commands. This skill chooses where to resume; the runbook owns the release procedure.
 
 ## Establish the existing stage
 

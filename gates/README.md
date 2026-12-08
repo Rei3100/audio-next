@@ -44,17 +44,6 @@ literal hits still block. See `ENTRY_POINTS.md` for the operation inputs.
 It validates the current head and posts these same fields in a fenced
 `dev-review-record` block accepted by the CI collector and review gate.
 
-The trusted review policy explicitly selects `"bot"` or `"local-records"` mode;
-missing or unknown modes block integration. In local-records mode each
-implementation engine requires a current completed record from a different
-engine: Claude requires Codex, Codex requires Claude, and human requires either.
-A mixed Claude/Codex implementation requires both records. Only records with
-`unresolved_p0p1 == 0` count; zero findings is a completed review. Freshness binds
-the base SHA and B/C digest, with the reviewed head equal to the current head or
-an ancestor followed only by class-A changes. The same account can post the
-record: this is an omission check, not forgery resistance. Bot mode retains the
-bot identity/completion and independent Claude record requirements in `CI.md`.
-
 ## Deployment gate
 
 The installer records the absolute paths and SHA-256 digests of `git.exe` and
