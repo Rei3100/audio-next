@@ -17,8 +17,7 @@ What one serve does, in order:
 - RAM admission: it starts only while available physical RAM is at least the model's working set (`ram_gb`) + 4 GB
   and commit headroom is at least `LSS_MIN_COMMIT_HEADROOM_GB` (default 4, the `gpu_run` rule). Otherwise it
   refuses (exit 3) or, with `--wait`, polls. Qwen3.6-35B-A3B once drove free RAM to 63 MB on this 32 GB PC.
-- Staging: already-hot weights pass through unchanged. `local_ai_storage.py pin` retains an existing
-  verified SSD stage as permanent hot weights without another large copy; missing SSD bytes refuse.
+- Staging: already-hot weights pass through unchanged. Missing SSD bytes refuse.
 - GPU lease: `WindowsMutexLease` in this process, the same named mutex `gpu_run` and the LSS worker use.
   The server child never takes it. Never run this script under `gpu_run` (the parent would hold the lease this
   process waits for; that is detected and refused). The holder file `gpu_run` shows is written too.

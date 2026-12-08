@@ -1771,7 +1771,6 @@ def test_bundled_judges_import_inside_the_trial_copy(job, tmp_path):
 
 
 @pytest.mark.parametrize(("trial_id", "function"), [
-    ("native-usage-function", "native_observations"),
     ("ledger-ingest-function", "ingest"),
 ])
 @pytest.mark.parametrize("body", ["original", "stub", "broken"])

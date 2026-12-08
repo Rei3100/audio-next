@@ -94,41 +94,6 @@
     "max_tokens": 4096
   },
   {
-    "id": "native-usage-function",
-    "kind": "function-draft",
-    "engine": "strata",
-    "model": "coder",
-    "input": {
-      "prompt": "Implement only `native_observations` in `scripts/codex_pacing.py`. Read the primary window from the `codex` entry in `rateLimitsByLimitId` when present, otherwise from `rateLimits`, and ignore secondary windows. Raise ValueError for malformed responses or an invalid primary window, and raise ValueError with a message containing \"denies\" if `ordinaryUsageAllowed` is explicitly false. A valid primary has a finite numeric non-boolean `usedPercent` from 0 to 100 inclusive, `windowDurationMins` equal to 300, and an integer `resetsAt` strictly after `now` and at most 18000 seconds ahead. Return a one-element list with a dict mapping `timestamp` to `now`, `used_percent` to `usedPercent`, `reset_epoch` to `resetsAt`, and `source` to the source argument. Keep the signature and docstring. Return the complete module as `scripts/codex_pacing.py`.",
-      "files": [
-        "tests/idle_local_ai_inputs/native-usage-function/scripts/codex_pacing.py"
-      ]
-    },
-    "outputs": [
-      "scripts/codex_pacing.py"
-    ],
-    "check": {
-      "argv": [
-        "{python}",
-        "-B",
-        "-m",
-        "pytest",
-        "-q",
-        "-p",
-        "no:cacheprovider",
-        "tests/test_codex_pacing.py::test_native_primary_uses_codex_bucket_without_weekly_pacing",
-        "tests/test_codex_pacing.py::test_native_permission_denial_and_malformed_or_expired_windows_are_not_spare_allowance"
-      ]
-    },
-    "copy_files": [
-      "tests/test_codex_pacing.py",
-      "tests/conftest.py",
-      "scripts/devenv_vars.py",
-      "gates/protected_env.py"
-    ],
-    "max_tokens": 4096
-  },
-  {
     "id": "ledger-ingest-function",
     "kind": "function-draft",
     "engine": "strata",

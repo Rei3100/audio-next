@@ -13,7 +13,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import env_check
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "a" * 40
@@ -1383,7 +1382,7 @@ def test_gate_home_installer_and_launcher_agree(tmp_path, new, old):
     assert result.returncode == 0, result.stderr
     target = Path(json.loads(result.stdout)["target"])
     if not (new or old):
-        assert target == Path(env_check.GATE_HOME)
+        assert target == Path(r"C:\ProgramData\DevEnv\gates")
         return
     assert target == tmp_path / "target"
     target.mkdir()
