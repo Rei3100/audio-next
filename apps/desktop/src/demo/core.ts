@@ -20,7 +20,8 @@ const tracks: TrackRow[] = albums.flatMap((album, a) => album.titles.map((title,
 const now = Math.floor(Date.now() / 1000)
 const jobs: Job[] = (['running', 'queued', 'completed', 'failed'] as const).map((state, i) => ({
   id: i + 1, trackId: tracks[i].id, title: tracks[i].title, request: ['ボーカルだけ', 'ピアノを抜く', '劇伴を取り出す', 'ドラムだけ'][i], state,
-  input: 'C:\\Music\\' + tracks[i].title + '.flac', archiveEntry: null, rangeStart: null, rangeEnd: null,
+  input: 'C:\\Music\\' + tracks[i].title + '.flac', archiveEntry: null, rangeStart: 2_880_000, rangeEnd: 8_640_000,
+  regionId: i === 0 ? 1 : null, sampleRate: 96_000,
   outputDir: 'C:/Music/out', createdAt: now - 600 + i * 60, startedAt: state === 'queued' ? null : now - 570,
   finishedAt: i > 1 ? now - 400 : null, reason: state === 'failed' ? 'モデルのファイルが見つかりません。' : null, method: null,
   events: state === 'running' ? [{ at: now - 560, phase: 'separating', details: { completed_blocks: 12, total_blocks: 40 } }] : [],
@@ -72,7 +73,7 @@ export function startDemo() {
     listening_history: () => ({ count: 14, lastAtMs: 1_790_000_000_000, recent: [
       { id: 1, startedAtMs: 1_790_000_000_000, listenedMs: 201_000, counted: true, outcome: 'ended' },
       { id: 2, startedAtMs: 1_789_900_000_000, listenedMs: 31_000, counted: false, outcome: 'skipped' }] }),
-    list_regions: () => [],
+    list_regions: () => [{ id: 1, contentId: 1, sampleRate: 44_100, startSample: 1_323_000, endSample: 3_969_000 }],
     extraction_results: () => [{ id: 1, label: 'ボーカル', status: 'done' }, { id: 2, label: 'ピアノ', status: 'held', details: { reason: 'ほかの楽器と重なっています。' } }],
     extraction_queue: () => ({ paused: false, jobs }),
     queue_preview: () => queue,

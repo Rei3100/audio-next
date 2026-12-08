@@ -799,6 +799,23 @@ fn extraction_commands_expose_a_persistent_queue_without_opening_audio() {
     fixture.call("retry_extraction", json!({ "id": job_id }));
     let queue = fixture.call("extraction_queue", json!({}));
     assert_eq!(queue["jobs"][0]["state"], "queued");
+    assert_eq!(queue["jobs"][0]["regionId"], Value::Null);
+
+    let region = fixture.call(
+        "save_region",
+        json!({ "trackId": track_id, "startSample": 1, "endSample": 3 }),
+    );
+    let region_job = fixture.call(
+        "submit_extraction",
+        json!({ "trackId": track_id, "request": "music", "regionId": region["id"] }),
+    );
+    let queue = fixture.call("extraction_queue", json!({}));
+    let job = &queue["jobs"][0];
+    assert_eq!(job["id"], region_job);
+    assert_eq!(job["regionId"], region["id"]);
+    assert_eq!(job["rangeStart"], region["startSample"]);
+    assert_eq!(job["rangeEnd"], region["endSample"]);
+    assert_eq!(job["sampleRate"], region["sampleRate"]);
 
     assert_eq!(
         fixture.call("extraction_results", json!({ "trackId": track_id })),

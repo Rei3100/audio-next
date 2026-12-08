@@ -1,7 +1,7 @@
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { duration } from '@/lib/format'
+import { duration, span } from '@/lib/format'
 import { extraction, poll, type Job, type JobEvent, type JobState } from '@/lib/extraction-api'
 import '../extraction.css'
 
@@ -23,6 +23,11 @@ const date = (seconds: number) => new Date(seconds * 1000).toLocaleString('ja-JP
 function phase(event: JobEvent) {
   const name = event.details?.waiting_for_gpu ? 'waiting_for_gpu' : event.phase
   return phases[name] ?? name
+}
+
+function range(job: Job) {
+  return job.regionId === null || job.rangeStart === null || job.rangeEnd === null || job.sampleRate === null ? '全体'
+    : span(job.rangeStart, job.rangeEnd, job.sampleRate)
 }
 
 function progress(event?: JobEvent) {
@@ -84,7 +89,7 @@ export function JobsScreen({ initialId }: { initialId: number | null }) {
               key={row.id} data-testid={'job-row-' + row.id} data-job-state={row.state}
               aria-pressed={job?.id === row.id} onClick={() => setSelected(row.id)}>
               <span className="job-row-main">
-                <strong>{row.request}</strong> <span className="muted">{row.title} · 全体</span>
+                <strong>{row.request}</strong> <span className="muted">{row.title} · {range(row)}</span>
                 <span className="job-row-progress">
                   {(row.state === 'running' || row.state === 'stop_requested') &&
                     <progress aria-label="処理の進捗" value={progress(row.events.at(-1))} max={1} />}
@@ -113,7 +118,7 @@ function JobDetails({ job, busy, act }: { job: Job, busy: boolean, act: (action:
     <span className="secondary">{job.title} · {labels[job.state]}</span>
     <dl className="metadata">
       <dt>入力</dt><dd>{job.input}{job.archiveEntry && <div>{job.archiveEntry}</div>}</dd>
-      <dt>範囲</dt><dd>全体</dd>
+      <dt>範囲</dt><dd>{range(job)}</dd>
       <dt>方式</dt><dd>{method || '自動選択'}{job.method?.recipe_id && <details><summary>レシピ ID</summary>{job.method.recipe_id}</details>}</dd>
       <dt>出力先</dt><dd>{job.outputDir}</dd>
       <dt>投入</dt><dd>{date(job.createdAt)}</dd>

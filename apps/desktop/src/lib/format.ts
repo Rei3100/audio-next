@@ -12,6 +12,10 @@ export function timecode(samples: number, sampleRate: number): string {
   return duration(ms) + '.' + String(ms % 1000).padStart(3, '0')
 }
 
+export function span(start: number, end: number, sampleRate: number): string {
+  return timecode(start, sampleRate) + ' – ' + timecode(end, sampleRate)
+}
+
 export function audioFormat({ codec, bitDepth, sampleRate }: {
   codec: string | null
   bitDepth: number | null

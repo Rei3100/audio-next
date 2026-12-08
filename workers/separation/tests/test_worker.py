@@ -206,6 +206,8 @@ def test_video_mix_through_worker(arguments, ambiguous, ffmpeg_from_path):
         decoded, _, stream = audio_input.prepare_input(video, source.parent, lambda: None)
         assert stream == 1
         assert (sf.info(decoded).channels, sf.info(decoded).samplerate) == (2, 16000)
+        with pytest.raises(audio_input.InputHeld, match="region_audio_stream_unverified"):
+            audio_input.prepare_input(video, source.parent, lambda: None, region=source)
     with worker(models, fake=False) as (_, send, receive):
         submit(send, (video, output, models), "rain")
         result = receive(terminal)
@@ -248,6 +250,29 @@ def test_protocol_round_trip_publishes_both_files_and_preserves_input(arguments)
         assert b"Fake separator diagnostic" in diagnostics
         assert b"Fake native diagnostic" in diagnostics
     assert source.read_bytes() == original
+
+
+def test_worker_uses_only_the_native_region(arguments):
+    source, output, models = arguments
+    original, rate = sf.read(source, dtype="float32", always_2d=True)
+    start, end = 837, 28769
+    clip = source.with_name("region.wav")
+    sf.write(clip, original[start:end], rate, subtype="FLOAT")
+    bounds = {"start_sample": start, "end_sample": end, "sample_rate": rate}
+    with worker(models) as (_, send, receive):
+        fields = {"input": str(source), "output_dir": str(output), "sounds": ["rain", "without rain"]}
+        send("extract", **fields, region={**bounds, "path": str(clip), "end_sample": end + 1})
+        failure = receive(terminal)
+        assert (failure["status"], failure["code"]) == ("error", "invalid_input")
+        assert not output.exists()
+        send("extract", **fields, region={**bounds, "path": str(clip)})
+        result = receive(terminal)
+    assert result["status"] == "ok", result
+    assert result["input_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+    assert result["provenance"]["input_region"] == bounds
+    extracts, remainder = [sf.read(output / item["files"][0], always_2d=True) for item in result["items"]]
+    assert extracts[1] == remainder[1] == rate
+    np.testing.assert_allclose(extracts[0] + remainder[0], original[start:end], atol=3e-7)
 
 
 def test_cancel_during_long_job_discards_an_already_staged_file(arguments):
