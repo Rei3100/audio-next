@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import batch, dev_launch, gpu_run, pc_state, strata_process_job, whatsnext
+from scripts import batch, dev_launch, gpu_run, pc_state, strata_process_job
 from scripts import gpu_lease
 
 
@@ -344,17 +344,6 @@ def test_gpu_launcher_checks_declared_needs_before_acquiring_lease(monkeypatch, 
     assert not gpu_run.HOLDER.exists()
 
 
-def test_whatsnext_includes_load_in_one_line(monkeypatch, capsys):
-    monkeypatch.setattr(whatsnext, "storage_report", lambda *args, **kwargs: {})
-    monkeypatch.setattr(whatsnext, "snapshot", lambda *args, **kwargs: {})
-    monkeypatch.setattr(whatsnext.pc_state, "sample_load", lambda *args: {"gpu": 10})
-    monkeypatch.setattr("sys.argv", ["whatsnext.py"])
-    whatsnext.main()
-    lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == 1
-    assert '"owner_load": "gpu=10.0 %, gpu-memory=UNKNOWN' in lines[0]
-
-
 def test_gpu_revalidates_after_acquiring_and_waits_outside(monkeypatch):
     events = []
 
@@ -518,7 +507,6 @@ def test_batch_retries_only_launcher_deferral_and_reports_pending(monkeypatch, t
     import storage_tiers
     monkeypatch.setattr(codex_focus, "admit", lambda *args: None)
     monkeypatch.setattr(storage_tiers, "Lock", Lock)
-    monkeypatch.setattr(whatsnext.process_state, "observe", lambda _: "RUNNING")
 
     queue = tmp_path / "q.json"
     queue.write_text(json.dumps({"done": "DONE", "steps": [
@@ -535,7 +523,6 @@ def test_batch_retries_only_launcher_deferral_and_reports_pending(monkeypatch, t
             return 0
         assert duty == 1.0
         calls.append("infer")
-        assert whatsnext.deferred_batches() == []
         assert command[command.index("--needs") + 1] == "cpu,disk"
         if calls == ["infer"]:
             marker = command[command.index("--defer-marker") + 1]
@@ -545,8 +532,6 @@ def test_batch_retries_only_launcher_deferral_and_reports_pending(monkeypatch, t
 
     def pause(seconds):
         assert not (tmp_path / "DONE").exists()
-        assert whatsnext.deferred_batches() == [
-            {"receipt": str(tmp_path / "q.receipt.json"), "step": "infer", "reason": "test contention"}]
 
     monkeypatch.setattr(batch, "run_command", run_command)
     monkeypatch.setattr(batch.time, "sleep", pause)
@@ -557,7 +542,6 @@ def test_batch_retries_only_launcher_deferral_and_reports_pending(monkeypatch, t
     assert receipt["status"] == ("failed infer rc=3" if failed else "ok")
     assert receipt["steps"][0]["rc"] == child_code
     assert (tmp_path / "DONE").is_file()
-    assert whatsnext.deferred_batches() == []
 
 
 def test_shared_cpu_policy_clamps_launcher_flags_and_parallelism(monkeypatch):

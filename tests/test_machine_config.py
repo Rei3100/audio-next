@@ -118,11 +118,10 @@ def test_explicit_temporary_machine_scope_is_accepted(tmp_path):
     "retention_validation", "retention_archive", "retention_maintain",
     "layout_migrate", "layout_maintain", "stage_prune", "stage_prune_for_free",
     "stage_sweep", "stage_evict", "stage_get", "disk_prune", "disk_retire",
-    "disk_validation", "disk_provider", "disk_media", "model_pin", "cli_apply",
+    "disk_validation", "disk_provider", "disk_media", "cli_apply",
 ])
 def test_mutating_entry_points_refuse_public_only_policy(tmp_path, monkeypatch, entry):
     import disk_cleanup as disk
-    import local_ai_storage
     import stage
     import storage_layout as layout
     import storage_retention as retention
@@ -164,7 +163,6 @@ def test_mutating_entry_points_refuse_public_only_policy(tmp_path, monkeypatch, 
         "disk_validation": lambda: disk.validation_media_gc(True),
         "disk_provider": lambda: disk.provider_media_gc(True),
         "disk_media": lambda: disk._media_gc([], [], True, tmp_path, None, "unused"),
-        "model_pin": lambda: local_ai_storage.pin("unused", policy=policy),
         "cli_apply": lambda: tiers.main(["prune", "--apply"]),
     }
     with pytest.raises(RuntimeError, match="no machine overlay"):

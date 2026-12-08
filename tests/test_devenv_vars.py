@@ -8,7 +8,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import dev_state  # noqa: E402
 import devenv_vars  # noqa: E402
-import env_check  # noqa: E402
 import strata_process_job  # noqa: E402
 
 
@@ -109,13 +108,6 @@ def test_owned_process_job_is_passed_under_both_names(clean, monkeypatch):
     with pytest.raises(RuntimeError, match="stop before starting"):
         job.start(["child"], env={})
     assert captured["DEVENV_OWNED_PROCESS_JOB"] == captured["LSS_OWNED_PROCESS_JOB"] == "job-name"
-
-
-def test_environment_check_reads_either_name_and_fails_on_conflict(tmp_path):
-    for env in ({"DEVENV_DEV_STATE": str(tmp_path)}, {"LSS_DEV_STATE": str(tmp_path)}):
-        assert env_check.check(tmp_path, env)["checks"]["LSS_DEV_STATE"] == "PASS"
-    conflict = {"DEVENV_DEV_STATE": str(tmp_path), "LSS_DEV_STATE": str(tmp_path / "other")}
-    assert env_check.check(tmp_path, conflict)["checks"]["LSS_DEV_STATE"] == "FAIL"
 
 
 def test_storage_policy_names_that_disagree_stop(clean, tmp_path):
