@@ -1,0 +1,202 @@
+@layer theme, base, legacy, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles.css" layer(legacy);
+@import "./extraction.css" layer(legacy);
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "M PLUS Rounded 1c", "Yu Gothic UI", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-warn: var(--warn);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-good: var(--good);
+  --color-good-ink: var(--good-ink);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Warm neutrals with one vermilion accent (what is playing, the logo, focus). Status colours always come with an icon
+   or a label. The values are those of hukikae, whose look this application follows. */
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.982 0.002 80);
+  --foreground: oklch(0.205 0.006 60);
+  --panel: oklch(1 0 0);
+  --sunken: oklch(0.962 0.003 80);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.235 0.006 60);
+  --primary-foreground: oklch(0.985 0.002 80);
+  --secondary: oklch(0.952 0.003 80);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.958 0.003 80);
+  --muted-foreground: oklch(0.5 0.008 65);
+  --accent: oklch(0.948 0.004 80);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.905 0.004 80);
+  --input: oklch(0.885 0.005 80);
+  --ring: oklch(0.63 0.19 33 / 0.55);
+  --brand: oklch(0.63 0.19 33);
+  --brand-foreground: oklch(0.99 0 0);
+  --brand-soft: oklch(0.63 0.19 33 / 0.1);
+  --warn: #fbb315;
+  --warn-ink: oklch(0.52 0.12 70);
+  --warn-soft: oklch(0.85 0.15 85 / 0.16);
+  --info: #257de0;
+  --info-soft: oklch(0.6 0.15 255 / 0.1);
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --good-soft: oklch(0.65 0.17 145 / 0.12);
+  --bad: #dc3c3d;
+  --bad-soft: oklch(0.6 0.2 25 / 0.1);
+}
+
+.dark {
+  --background: oklch(0.148 0.004 60);
+  --foreground: oklch(0.948 0.003 80);
+  --panel: oklch(0.182 0.004 60);
+  --sunken: oklch(0.128 0.004 60);
+  --card: oklch(0.182 0.004 60);
+  --popover: oklch(0.205 0.005 60);
+  --primary: oklch(0.948 0.003 80);
+  --primary-foreground: oklch(0.17 0.004 60);
+  --secondary: oklch(0.235 0.005 60);
+  --muted: oklch(0.225 0.005 60);
+  --muted-foreground: oklch(0.69 0.008 70);
+  --accent: oklch(0.245 0.006 60);
+  --destructive: oklch(0.68 0.19 24);
+  --border: oklch(1 0 0 / 0.085);
+  --input: oklch(1 0 0 / 0.13);
+  --ring: oklch(0.7 0.18 35 / 0.6);
+  --brand: oklch(0.7 0.18 35);
+  --brand-foreground: oklch(0.16 0.01 40);
+  --brand-soft: oklch(0.7 0.18 35 / 0.14);
+  --warn-ink: oklch(0.84 0.14 80);
+  --warn-soft: oklch(0.8 0.15 80 / 0.12);
+  --info: #338ced;
+  --info-soft: oklch(0.65 0.15 255 / 0.14);
+  --good-ink: #53c556;
+  --good-soft: oklch(0.7 0.17 145 / 0.13);
+  --bad-soft: oklch(0.62 0.2 25 / 0.15);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* the window never moves as a whole: no rubber band at the ends and no swipe back, whichever element the
+     scroll began in */
+  html {
+    color-scheme: light;
+    @apply font-sans antialiased;
+    overscroll-behavior: none;
+    font-feature-settings: "palt" 0;
+    text-rendering: optimizeLegibility;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    overscroll-behavior: none;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* every scrolling panel uses one of these two, so a panel stops at its ends instead of bouncing or passing the
+   scroll on to what is behind it */
+@utility scrollbar-thin {
+  overscroll-behavior: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+}
+
+@utility no-scrollbar {
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* a native range, so that the keyboard and the pointer work as they do everywhere */
+@utility range {
+  appearance: none;
+  min-width: 0;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--brand) var(--filled, 0%), var(--input) var(--filled, 0%));
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--brand);
+    opacity: 0;
+  }
+  &:hover::-webkit-slider-thumb,
+  &:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}

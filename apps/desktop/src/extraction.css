@@ -1,9 +1,10 @@
 .extract-dialog {
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
+  margin: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-xl);
   color: var(--tx);
   background: var(--bg);
 }
@@ -12,28 +13,21 @@
 .extract-form, .jobs-inspector { padding: 16px; }
 .extract-form label { color: var(--tx2); }
 .extraction-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.extract-form input {
-  flex: 1 1 210px;
-  height: 34px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--s2);
-}
+.extract-form input { flex: 1 1 210px; width: auto; }
 .extract-source {
   display: grid;
   justify-items: start;
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--s2);
 }
 .extraction-state { color: var(--tx2); }
 [data-job-state="running"] .extraction-state { color: var(--ac); }
 [data-job-state="completed"] .extraction-state, [data-result-status="done"] .extraction-state { color: var(--ok); }
 [data-job-state="failed"] .extraction-state { color: var(--err); }
-[data-job-state="resumable"] .extraction-state, [data-job-state="stop_requested"] .extraction-state { color: var(--warn); }
+[data-job-state="resumable"] .extraction-state, [data-job-state="stop_requested"] .extraction-state { color: var(--warn-ink); }
 [data-result-status="held"] .extraction-state { color: var(--unk); }
 .jobs-screen { display: flex; flex: 1; min-width: 0; flex-direction: column; }
 .jobs-body { display: flex; flex: 1; min-height: 0; }
@@ -56,11 +50,13 @@
 }
 .job-row-main { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .job-row .extraction-state { white-space: nowrap; }
-.job-row-progress progress { display: block; width: 100%; height: 5px; accent-color: var(--ac); }
+.job-row-main { flex: 1; min-width: 0; }
+.job-row-progress progress { display: block; appearance: none; width: 100%; max-width: 420px; height: 4px; border: 0; }
+.job-row-progress progress::-webkit-progress-bar { border-radius: 2px; background: var(--input); }
+.job-row-progress progress::-webkit-progress-value { border-radius: 2px; background: var(--ac); }
 .jobs-inspector { flex: 0 1 380px; min-width: min(285px, 45%); border-left: 1px solid var(--line); overflow: auto; }
 .jobs-inspector dd { overflow-wrap: anywhere; }
 .jobs-inspector .section-label { margin: 0; padding: 0; }
 .job-events { list-style: none; padding: 0; margin: 0; }
 .job-events li { display: flex; align-items: baseline; gap: 6px; padding-bottom: 5px; overflow-wrap: anywhere; }
 .job-events time { margin-left: auto; color: var(--tx3); font-size: 11px; white-space: nowrap; }
-.library-workspace { display: contents; }
