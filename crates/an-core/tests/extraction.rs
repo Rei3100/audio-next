@@ -9,7 +9,7 @@ use std::{
 };
 
 use an_core::{
-    Catalogue,
+    Catalogue, NativeAudio, Registration,
     extraction::{ExtractionRunner, Job},
 };
 use rusqlite::{Connection, params};
@@ -90,12 +90,30 @@ fn fake_worker() {
             fs::create_dir(output).unwrap();
             fs::write(output.join("result.wav"), wav(2)).unwrap();
             let input = fs::read(request["input"].as_str().unwrap()).unwrap();
+            let mut provenance = json!({"worker_version":"fake-v1","recipe_id":"fake-recipe",
+                "engines_used":{"models":{"fake":{}}}});
+            if sound == "saved region" {
+                let region = &request["region"];
+                let clip = Path::new(region["path"].as_str().unwrap());
+                let mut audio = NativeAudio::open(clip, None, 0, None).unwrap();
+                assert_eq!(audio.format(), (8_000, 1));
+                let mut actual = Vec::new();
+                while let Some(samples) = audio.read().unwrap() {
+                    actual.extend(samples);
+                }
+                let expected: Vec<_> = (137..411).map(|sample| sample as f32 / 32768.0).collect();
+                assert_eq!(actual, expected);
+                provenance["input_region"] = json!({"start_sample":region["start_sample"],
+                    "end_sample":region["end_sample"],"sample_rate":region["sample_rate"]});
+            } else {
+                assert!(request["region"].is_null());
+            }
             emit(json!({"v":1,"type":"result","id":id,"status":"ok",
                 "input_sha256":format!("{:x}",Sha256::digest(input)),
                 "items":[{"text":sound,"status":"done","files":["result.wav"]},
                     {"text":"rain","status":"none","files":[]},
                     {"text":"other","status":"held","files":[]}],
-                "provenance":{"worker_version":"fake-v1","recipe_id":"fake-recipe","engines_used":{"models":{"fake":{}}}}}));
+                "provenance":provenance}));
         }
     }
 }
@@ -256,7 +274,7 @@ fn cache_scenario(case: &str) {
         "numba cache"
     };
     let id = catalogue
-        .submit_extraction(runner.root(), track_id, request)
+        .submit_extraction(runner.root(), track_id, request, None)
         .unwrap();
     let job = wait_for(&catalogue, id, |j| {
         matches!(j.state.as_str(), "completed" | "failed")
@@ -319,7 +337,56 @@ fn wait_for(catalogue: &Catalogue, id: i64, predicate: impl Fn(&Job) -> bool) ->
     }
 }
 
+fn saved_region_scenario() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let database = root.join("catalogue.sqlite3");
+    let source = root.join("source.wav");
+    let mut bytes = wav(0);
+    for (index, sample) in bytes[44..].as_chunks_mut::<2>().0.iter_mut().enumerate() {
+        *sample = (index as i16).to_le_bytes();
+    }
+    fs::write(&source, &bytes).unwrap();
+    let mut catalogue = Catalogue::open(&database).unwrap();
+    let Registration::Registered { track_id, .. } = catalogue
+        .register(&catalogue.scan([&source]).unwrap())
+        .unwrap()[0]
+    else {
+        panic!("input was not registered")
+    };
+    let region = catalogue.save_region(track_id, 137, 411).unwrap();
+    let id = catalogue
+        .submit_extraction(root, track_id, "saved region", Some(region.id))
+        .unwrap();
+    drop(catalogue);
+
+    let sql = Connection::open(&database).unwrap();
+    for (key, path) in [
+        ("AN_WORKER_PYTHON", env::current_exe().unwrap()),
+        ("AN_MODELS_DIR", root.to_path_buf()),
+    ] {
+        sql.execute(
+            "INSERT INTO setting (key, value) VALUES (?1, ?2)",
+            params![key, path.to_str().unwrap()],
+        )
+        .unwrap();
+    }
+    let catalogue = Catalogue::open(&database).unwrap();
+    let _runner = ExtractionRunner::start(&database, root).unwrap();
+    let job = wait_for(&catalogue, id, |j| {
+        matches!(j.state.as_str(), "completed" | "failed")
+    });
+    assert_eq!(job.state, "completed", "{:?}", job.reason);
+    assert_eq!(job.region_id, Some(region.id));
+    assert_eq!(
+        job.method["input_region"],
+        json!({"start_sample":137,"end_sample":411,"sample_rate":8000})
+    );
+    assert_eq!(fs::read(source).unwrap(), bytes);
+}
+
 fn scenarios() {
+    saved_region_scenario();
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let database = root.join("catalogue.sqlite3");
@@ -341,7 +408,7 @@ fn scenarios() {
     .unwrap();
     assert!(ExtractionRunner::start(&database, root).is_err());
     let unconfigured = catalogue
-        .submit_extraction(runner.root(), track_id, "missing settings")
+        .submit_extraction(runner.root(), track_id, "missing settings", None)
         .unwrap();
     let job = wait_for(&catalogue, unconfigured, |j| j.state == "failed");
     assert!(job.reason.unwrap().contains("AN_WORKER_PYTHON"));
@@ -358,7 +425,7 @@ fn scenarios() {
     }
     runner.set_paused(true);
     let id = catalogue
-        .submit_extraction(runner.root(), track_id, "ボーカルだけ")
+        .submit_extraction(runner.root(), track_id, "ボーカルだけ", None)
         .unwrap();
     thread::sleep(Duration::from_millis(400));
     assert_eq!(catalogue.extraction_jobs().unwrap()[0].state, "queued");
@@ -415,7 +482,7 @@ fn scenarios() {
     );
 
     let cancel = catalogue
-        .submit_extraction(runner.root(), track_id, "cancel me")
+        .submit_extraction(runner.root(), track_id, "cancel me", None)
         .unwrap();
     wait_for(&catalogue, cancel, |j| {
         j.events.iter().any(|e| e.phase == "separating")
@@ -424,21 +491,21 @@ fn scenarios() {
     wait_for(&catalogue, cancel, |j| j.state == "stopped");
 
     let crash = catalogue
-        .submit_extraction(runner.root(), track_id, "crash")
+        .submit_extraction(runner.root(), track_id, "crash", None)
         .unwrap();
     let job = wait_for(&catalogue, crash, |j| j.state == "failed");
     assert!(job.reason.unwrap().contains("closed stdout"));
     assert_eq!(catalogue.extraction_results(track_id).unwrap().len(), 3);
 
     let interrupted = catalogue
-        .submit_extraction(runner.root(), track_id, "interrupt")
+        .submit_extraction(runner.root(), track_id, "interrupt", None)
         .unwrap();
     wait_for(&catalogue, interrupted, |j| {
         j.events.iter().any(|e| e.phase == "separating")
     });
     runner.set_paused(true);
     let queued = catalogue
-        .submit_extraction(runner.root(), track_id, "待機から復元")
+        .submit_extraction(runner.root(), track_id, "待機から復元", None)
         .unwrap();
     drop(runner);
 

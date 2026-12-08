@@ -1,9 +1,9 @@
-import { Play } from 'lucide-react'
+import { AudioLines, Play } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { desktop, type SavedRegion } from '@/lib/api'
-import { timecode } from '@/lib/format'
+import { span, timecode } from '@/lib/format'
 
 function sampleAt(time: string, sampleRate: number) {
   const match = /^(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(time.trim())
@@ -20,10 +20,11 @@ export function regionBounds(start: string, end: string, sampleRate: number, dur
   return { startSample, endSample }
 }
 
-export function Regions({ trackId, sampleRate, durationSamples }: {
+export function Regions({ trackId, sampleRate, durationSamples, extract }: {
   trackId: number
   sampleRate: number | null
   durationSamples: number | null
+  extract: (region: SavedRegion) => void
 }) {
   const [regions, setRegions] = useState<SavedRegion[] | null>(null)
   const [start, setStart] = useState('0:00')
@@ -91,8 +92,12 @@ export function Regions({ trackId, sampleRate, durationSamples }: {
       <Button type="button" variant="ghost" size="sm" onClick={() => mark(setEnd, sampleRate)}>今の位置を終了に</Button>
     </div>
     {regions?.map(region => <div key={region.id} className="flex items-center justify-between gap-2">
-      <span className="tabular">{timecode(region.startSample, sampleRate)} – {timecode(region.endSample, sampleRate)}</span>
-      <Button type="button" variant="ghost" size="sm" onClick={() => play(region.id)}><Play />再生</Button>
+      <span className="tabular whitespace-nowrap">{span(region.startSample, region.endSample, region.sampleRate)}</span>
+      <div className="flex">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="範囲を再生" title="範囲を再生" onClick={() => play(region.id)}><Play /></Button>
+        <Button type="button" variant="ghost" size="sm" data-testid={'region-extract-' + region.id}
+          onClick={() => extract(region)}><AudioLines />取り出す</Button>
+      </div>
     </div>)}
     {error && <div role="alert" className="text-destructive">{error}</div>}
   </section>

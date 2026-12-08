@@ -25,6 +25,8 @@ export interface Job {
   archiveEntry: string | null
   rangeStart: number | null
   rangeEnd: number | null
+  regionId: number | null
+  sampleRate: number | null
   outputDir: string
   createdAt: number
   startedAt: number | null
@@ -42,7 +44,8 @@ export interface ExtractionResult {
 }
 
 export const extraction = {
-  submit: (trackId: number, request: string) => invoke<number>('submit_extraction', { trackId, request }),
+  submit: (trackId: number, request: string, regionId: number | null) =>
+    invoke<number>('submit_extraction', { trackId, request, regionId }),
   queue: () => invoke<{ paused: boolean, jobs: Job[] }>('extraction_queue'),
   pause: (paused: boolean) => invoke<void>('set_extraction_paused', { paused }),
   cancel: (id: number) => invoke<void>('cancel_extraction', { id }),

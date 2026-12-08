@@ -494,18 +494,28 @@ fn reopened_saved_region_plays_only_its_exact_native_frames() {
     let region = catalogue.saved_region(track_id, saved.id).unwrap().unwrap();
     assert_eq!(region, saved);
     let track = catalogue.playable_track(track_id).unwrap().unwrap();
+    let job_id = catalogue
+        .submit_extraction(dir.path(), track_id, "music", Some(region.id))
+        .unwrap();
+    let job = catalogue.extraction_jobs().unwrap().pop().unwrap();
+    assert_eq!(job.id, job_id);
+    assert_eq!(job.track_id, track_id);
+    assert_eq!(job.region_id, Some(region.id));
+    assert_eq!(job.range_start, Some(region.start_sample as i64));
+    assert_eq!(job.range_end, Some(region.end_sample as i64));
     let Source::File(source) = track.hit.source else {
         panic!("expected a file source");
     };
+    assert_eq!(job.input, source.to_str().unwrap());
     let (player, events, samples) = capture(None, Settings::default());
     player.start_region(Track::new(source), region, 1).unwrap();
     let (actual, events) = played(&player, &events, &samples, range.len());
     assert_eq!(actual, normalized(&original[range]));
     assert!(events.iter().any(|event| matches!(
-        event, Event::TrackStarted { index: 0, sample } if *sample == region.start_sample
+        event, Event::TrackStarted { index: 0, sample } if Some(*sample as i64) == job.range_start
     )));
     assert!(events.iter().any(|event| matches!(
-        event, Event::Position { index: 0, sample } if *sample == region.end_sample
+        event, Event::Position { index: 0, sample } if Some(*sample as i64) == job.range_end
     )));
     assert_eq!(fs::read(&path).unwrap(), original_bytes);
 

@@ -15,12 +15,13 @@ pub async fn submit_extraction(
     state: State<'_, Arc<Desktop>>,
     track_id: i64,
     request: String,
+    region_id: Option<i64>,
 ) -> CommandResult<i64> {
     blocking(state, move |desktop| {
         let runner = desktop.extraction.as_ref().map_err(Clone::clone)?;
         let id = desktop
             .catalogue()?
-            .submit_extraction(runner.root(), track_id, &request)
+            .submit_extraction(runner.root(), track_id, &request, region_id)
             .map_err(message)?;
         runner.wake();
         Ok(id)

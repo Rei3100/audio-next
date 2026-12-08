@@ -28,8 +28,10 @@ pub struct Job {
     pub state: String,
     pub input: String,
     pub archive_entry: Option<String>,
+    pub region_id: Option<i64>,
     pub range_start: Option<i64>,
     pub range_end: Option<i64>,
+    pub sample_rate: Option<u32>,
     pub output_dir: String,
     pub created_at: i64,
     pub started_at: Option<i64>,
@@ -61,14 +63,41 @@ fn json_column(row: &Row<'_>, index: usize) -> rusqlite::Result<Value> {
 }
 
 impl Catalogue {
-    pub fn submit_extraction(&self, root: &Path, track_id: i64, request: &str) -> Result<i64> {
+    pub fn submit_extraction(
+        &self,
+        root: &Path,
+        track_id: i64,
+        request: &str,
+        region_id: Option<i64>,
+    ) -> Result<i64> {
         let request = request.trim();
         if request.is_empty() || request.chars().count() > 500 {
             return Err("Enter a sound request of 1–500 characters".into());
         }
-        let track = self
-            .extraction_track(track_id)?
-            .ok_or("No readable input location")?;
+        let region = region_id
+            .map(|id| -> Result<_> {
+                self.saved_region(track_id, id)?.ok_or_else(|| {
+                    format!("Region {id} is unavailable for track {track_id}").into()
+                })
+            })
+            .transpose()?;
+        let track = if region.is_some() {
+            self.playable_track(track_id)?
+        } else {
+            self.extraction_track(track_id)?
+        }
+        .ok_or("No readable input location")?;
+        let (start, end) = if let Some(region) = region {
+            if region.start_sample >= region.end_sample
+                || track.duration_samples.is_none_or(|n| region.end_sample > n)
+            {
+                return Err(crate::CatalogueError::InvalidRegion.into());
+            }
+            (Some(region.start_sample), Some(region.end_sample))
+        } else {
+            let end = track.duration_samples.filter(|&n| n > 0);
+            (end.map(|_| 0), end)
+        };
         let (entry, index) = match &track.hit.source {
             Source::File(_) => (None, None),
             Source::ZipEntry { entry, index, .. } => {
@@ -78,8 +107,8 @@ impl Catalogue {
         let tx = self.conn.unchecked_transaction()?;
         let id: i64 = tx.query_row(
             "INSERT INTO extraction_job (track_id, content_id, location_id, input_path,
-             archive_entry, archive_index, title, request, range_start, range_end, output_dir)
-             SELECT id, content_id, ?2, ?3, ?4, ?5, title, ?6, ?7, ?8, '' FROM track WHERE id = ?1
+             archive_entry, archive_index, title, request, range_start, range_end, region_id, output_dir)
+             SELECT id, content_id, ?2, ?3, ?4, ?5, title, ?6, ?7, ?8, ?9, '' FROM track WHERE id = ?1
              RETURNING id",
             params![
                 track_id,
@@ -88,12 +117,9 @@ impl Catalogue {
                 entry,
                 index,
                 request,
-                track.duration_samples.filter(|&n| n > 0).map(|_| 0),
-                track
-                    .duration_samples
-                    .filter(|&n| n > 0)
-                    .map(i64::try_from)
-                    .transpose()?
+                start.map(i64::try_from).transpose()?,
+                end.map(i64::try_from).transpose()?,
+                region_id,
             ],
             |row| row.get(0),
         )?;
@@ -115,7 +141,8 @@ impl Catalogue {
         let mut query = self.conn.prepare(
             "SELECT id, track_id, title, request, state, input_path, archive_entry, range_start,
              range_end, output_dir, created_at, started_at, finished_at, reason,
-             coalesce(json_extract(worker_result, '$.provenance'), 'null')
+             coalesce(json_extract(worker_result, '$.provenance'), 'null'), region_id,
+             (SELECT sample_rate FROM content WHERE content.id = content_id)
              FROM extraction_job ORDER BY id DESC",
         )?;
         let mut events = self.conn.prepare_cached(
@@ -142,8 +169,10 @@ impl Catalogue {
                     .to_string_lossy()
                     .into_owned(),
                 archive_entry: row.get(6)?,
+                region_id: row.get(15)?,
                 range_start: row.get(7)?,
                 range_end: row.get(8)?,
+                sample_rate: row.get(16)?,
                 output_dir: row.get(9)?,
                 created_at: row.get(10)?,
                 started_at: row.get(11)?,

@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { TrackRow } from '@/lib/api'
-import { audioFormat, duration } from '@/lib/format'
+import type { SavedRegion, TrackRow } from '@/lib/api'
+import { audioFormat, duration, span } from '@/lib/format'
 import { extraction, poll, type ExtractionResult } from '@/lib/extraction-api'
 
 const presets = ['ボーカルだけ', 'ベースとギター', 'ドラムだけ', '音楽だけ', '雨の音を除く']
 
-export function ExtractDialog({ track, close, openJobs }: {
+/** A track, or one saved range of it. */
+export interface ExtractionSource {
   track: TrackRow
+  region: SavedRegion | null
+}
+
+export function ExtractDialog({ source: { track, region }, close, openJobs }: {
+  source: ExtractionSource
   close: () => void
   openJobs: (id: number) => void
 }) {
@@ -26,7 +32,7 @@ export function ExtractDialog({ track, close, openJobs }: {
     setBusy(true)
     setError(null)
     try {
-      setJobId(await extraction.submit(track.id, request))
+      setJobId(await extraction.submit(track.id, request, region?.id ?? null))
     } catch (reason) {
       setError(String(reason))
     } finally {
@@ -60,7 +66,8 @@ export function ExtractDialog({ track, close, openJobs }: {
       </div>
       <section className="extract-source" aria-label="入力と範囲">
         <h2>{track.title}</h2>
-        <span className="secondary">全体 · {duration(track.durationMs)} · {audioFormat(track)}</span>
+        <span className="secondary">{region ? '範囲 ' + span(region.startSample, region.endSample, region.sampleRate)
+          : '全体 · ' + duration(track.durationMs)} · {audioFormat(track)}</span>
         <span className="muted">方式は指定に合わせて自動で選びます。結果は曲の「派生」に保存します。</span>
       </section>
       {error && <div role="alert" className="error">処理を投入できませんでした。 {error}</div>}
@@ -75,6 +82,7 @@ export function ExtractDialog({ track, close, openJobs }: {
 const resultStatus = { done: '完了', none: '含まれていない', held: '未確定', unsupported: '対応していない指定' }
 
 const inputHoldReasons = new Map([
+  ['region_audio_stream_unverified', '音声が複数あり、選んだ範囲が完成版のミックスのものか確認できませんでした。'],
   ['ambiguous_stereo_mix', 'ステレオ音声が複数あり、完成版のミックスを一つに絞れませんでした。'],
   ['no_eligible_stereo_mix', '完成版のステレオミックスとして使える音声が見つかりませんでした。'],
 ])

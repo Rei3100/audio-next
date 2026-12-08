@@ -95,7 +95,7 @@ fn creates_and_reopens_the_versioned_wal_catalogue() {
     let mode: String = conn
         .pragma_query_value(None, "journal_mode", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 7);
+    assert_eq!(version, 8);
     assert_eq!(mode, "wal");
     for table in [
         "work",
@@ -126,11 +126,54 @@ fn creates_and_reopens_the_versioned_wal_catalogue() {
         assert!(exists, "missing {table}");
     }
     Catalogue::open(&path).unwrap();
-    conn.pragma_update(None, "user_version", 8).unwrap();
+    conn.pragma_update(None, "user_version", 9).unwrap();
     assert!(matches!(
         Catalogue::open(path),
-        Err(CatalogueError::UnsupportedSchema(8))
+        Err(CatalogueError::UnsupportedSchema(9))
     ));
+}
+
+#[test]
+fn extraction_rejects_regions_of_other_audio_or_past_the_end() {
+    let temp = tempdir().unwrap();
+    let database = temp.path().join("catalogue.sqlite");
+    let mut catalogue = Catalogue::open(&database).unwrap();
+    let source = temp.path().join("source.wav");
+    let other = temp.path().join("other.wav");
+    fs::write(&source, wav(220.0)).unwrap();
+    fs::write(&other, wav(440.0)).unwrap();
+    let candidates = catalogue.scan([&source, &other]).unwrap();
+    let registered = catalogue.register(&candidates).unwrap();
+    let [
+        Registration::Registered { track_id, .. },
+        Registration::Registered {
+            track_id: other_id, ..
+        },
+    ] = registered.as_slice()
+    else {
+        panic!("tracks were not registered");
+    };
+    let region = catalogue.save_region(*track_id, 1, 2).unwrap();
+    assert!(
+        catalogue
+            .submit_extraction(temp.path(), *other_id, "music", Some(region.id))
+            .is_err()
+    );
+
+    let sql = Connection::open(&database).unwrap();
+    sql.execute(
+        "UPDATE region SET end_sample = 1000000 WHERE id = ?1",
+        [region.id],
+    )
+    .unwrap();
+    let error = catalogue
+        .submit_extraction(temp.path(), *track_id, "music", Some(region.id))
+        .unwrap_err();
+    assert!(matches!(
+        error.downcast_ref::<CatalogueError>(),
+        Some(CatalogueError::InvalidRegion)
+    ));
+    assert!(catalogue.extraction_jobs().unwrap().is_empty());
 }
 
 fn video_audio_info() -> AudioInfo {
@@ -223,7 +266,7 @@ fn registered_video_submits_original_path_for_extraction() {
     let video_id = video_row.hit.track_id;
     let audio_id = audio_row.hit.track_id;
     let id = catalogue
-        .submit_extraction(temp.path(), video_id, "background music")
+        .submit_extraction(temp.path(), video_id, "background music", None)
         .unwrap();
     let jobs = catalogue.extraction_jobs().unwrap();
     assert_eq!(jobs[0].id, id);

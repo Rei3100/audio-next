@@ -163,7 +163,7 @@ def probe_video(path: str) -> dict:
     }}
 
 
-def prepare_input(source: Path, scratch: Path, checkpoint) -> tuple[Path, str, int | None]:
+def prepare_input(source: Path, scratch: Path, checkpoint, *, region: Path | None = None) -> tuple[Path, str, int | None]:
     import soundfile as sf
 
     try:
@@ -172,11 +172,17 @@ def prepare_input(source: Path, scratch: Path, checkpoint) -> tuple[Path, str, i
         info = None
     else:
         if info.format != "OGG":
-            return source, "libsndfile", None
+            return (source, "libsndfile", None) if region is None else (region, "native_region", None)
 
     # Ogg can contain video or alternate mixes even when libsndfile opens it.
     streams = _probe_streams(source, checkpoint)
     stream = _select_audio_stream(streams)
+    if region is not None:
+        # Playback decodes its own stream. With multiple streams, the finished mix
+        # selected above need not be the one from which playback took the region.
+        if sum(item.get("codec_type") == "audio" for item in streams) != 1:
+            raise InputHeld("region_audio_stream_unverified")
+        return region, "native_region", stream
     if info is not None and len(streams) == 1:
         return source, "libsndfile", stream
     ffmpeg = _ffmpeg_binary("ffmpeg")
