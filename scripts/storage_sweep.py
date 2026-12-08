@@ -3,7 +3,7 @@
 Usage: python -B scripts/storage_sweep.py [--apply]
 
 Without --apply it only says what it would remove. It removes, once nothing in it was written for three days:
-- a worktree without uncommitted work whose commit is on main or is the head of a merged pull request;
+- a worktree with nothing but committed work and files a tool writes again, whose commit is on main or is the head of a merged pull request;
 - a Cargo target folder that CARGO_TARGET_DIR does not name, and the temporary folders of tests, in the work root (DEVENV_WORK_ROOT);
 - an unpacked copy of the application made for acceptance whose models the installed application also holds.
 
@@ -31,6 +31,8 @@ from scripts import devenv_vars
 IDLE_DAYS = 3
 GATE_MANIFEST = Path(r"C:\ProgramData\DevEnv\gates\gates-manifest.json")
 TEST_OUTPUT = re.compile(r"pytest-.+|.+-pytest-.*[0-9a-f]{32}|an-diag-[a-z0-9_]{8}")
+# What Git ignores and a tool writes again. Anything else Git ignores may exist only there, so it keeps its worktree.
+REGENERABLE = {"__pycache__", ".pytest_cache", ".cache", "node_modules", "dist", "build", "target", "gen"}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -57,6 +59,12 @@ def inspect(path):
     return size, newest
 
 
+def only_regenerable(worktree):
+    entries = run("git", "-c", "core.quotePath=false", "-C", str(worktree), "status", "--porcelain", "--ignored", "-z")
+    return all(entry.startswith("!! ") and (entry.endswith(".log") or REGENERABLE & set(Path(entry[3:]).parts))
+               for entry in entries.split("\0") if entry)
+
+
 def merged_worktrees(repo):
     """The linked worktrees that hold nothing main does not have."""
     merged = {pr["headRefName"]: pr["headRefOid"] for pr in json.loads(run(
@@ -70,8 +78,7 @@ def merged_worktrees(repo):
             continue
         on_main = subprocess.run(["git", "-C", str(repo), "merge-base", "--is-ancestor", fields["HEAD"],
                                   "origin/main"], capture_output=True, creationflags=NO_WINDOW).returncode == 0
-        if (on_main or merged.get(branch) == fields["HEAD"]) and not run("git", "-C", str(path), "status",
-                                                                         "--porcelain"):
+        if (on_main or merged.get(branch) == fields["HEAD"]) and only_regenerable(path):
             yield path
 
 

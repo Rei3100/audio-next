@@ -71,14 +71,18 @@ def test_a_worktree_goes_only_clean_and_merged(tmp_path, monkeypatch):
 
     repo.mkdir()
     git("init", "-q", "-b", "main")
-    git("commit", "-q", "--allow-empty", "-m", "Base")
+    write(repo / ".gitignore", "node_modules/\n.state/\n")
+    git("add", ".gitignore")
+    git("commit", "-q", "-m", "Base")
     git("remote", "add", "origin", "https://example.invalid/r.git")
     git("update-ref", "refs/remotes/origin/main", "HEAD")
-    for name in ("squashed", "moved-on", "dirty", "unmerged"):
+    for name in ("squashed", "moved-on", "dirty", "ignored", "unmerged"):
         git("worktree", "add", "-q", "-b", name, str(tmp_path / name))
         git("commit", "-q", "--allow-empty", "-m", name, at=tmp_path / name)
     write(tmp_path / "dirty" / "new.txt")
-    heads = {name: git("rev-parse", name) for name in ("squashed", "moved-on", "dirty")}
+    write(tmp_path / "ignored" / ".state" / "kept.json")
+    write(tmp_path / "squashed" / "node_modules" / "a")
+    heads = {name: git("rev-parse", name) for name in ("squashed", "moved-on", "dirty", "ignored")}
     git("commit", "-q", "--allow-empty", "-m", "More", at=tmp_path / "moved-on")
     real = storage_sweep.run
     monkeypatch.setattr(storage_sweep, "run", lambda *argv: json.dumps(
