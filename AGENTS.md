@@ -90,11 +90,14 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 - Write comments in English, in full sentences and the present tense.
 - Say only what the code cannot: a constraint, a quirk and the failure it causes, a measured value with its condition,
   or why the simpler way was rejected. No history, TODOs, tickets or conversations.
+- Inside a function, a comment stands on its own line above the code. No trailing comments and no banner comments.
 
 ## Tests
 
 - A failing test points to a defect. A test does not fail on a deliberate change of wording, a name or a configured
   value, and does not only assert that something exists.
+- Tests protect current behavior or a safety boundary, not the shape of removed code.
+- Test names are English.
 - Add or update the test of a behavior that changes, and run what the change touches before committing.
 - What was not or cannot be checked is said in the pull request.
 
