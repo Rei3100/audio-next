@@ -481,6 +481,47 @@ fn scenarios() {
         )
     );
 
+    let played = || {
+        let reopened = Catalogue::open(&database).unwrap();
+        let mut track = reopened.playable_track(track_id).unwrap().unwrap();
+        reopened
+            .apply_chosen_versions(std::slice::from_mut(&mut track))
+            .unwrap();
+        assert_eq!(track.hit.track_id, track_id);
+        track.hit.source.path().to_path_buf()
+    };
+    let version = |status: &str| {
+        let results = catalogue.extraction_results(track_id).unwrap();
+        results.iter().find(|r| r.status == status).unwrap().id
+    };
+    assert_eq!(played(), source);
+    let first = version("done");
+    assert!(
+        catalogue
+            .choose_version(track_id, Some(version("none")))
+            .is_err()
+    );
+    catalogue.choose_version(track_id, Some(first)).unwrap();
+    assert_eq!(played(), target.join("result.wav"));
+    let newer = catalogue
+        .submit_extraction(runner.root(), track_id, "ボーカルだけ", None)
+        .unwrap();
+    let newer = wait_for(&catalogue, newer, |j| j.state == "completed");
+    let newer_file = PathBuf::from(&newer.output_dir).join("result.wav");
+    assert_eq!(played(), target.join("result.wav"));
+    catalogue
+        .choose_version(track_id, Some(version("done")))
+        .unwrap();
+    assert_eq!(played(), newer_file);
+    let chosen = catalogue.extraction_results(track_id).unwrap();
+    assert_eq!(chosen.iter().filter(|r| r.chosen).count(), 1);
+    catalogue.choose_version(track_id, None).unwrap();
+    assert_eq!(played(), source);
+    assert_eq!(fs::read(&source).unwrap(), wav(1));
+    for file in [&target.join("result.wav"), &newer_file] {
+        assert_eq!(fs::read(file).unwrap(), wav(2));
+    }
+
     let cancel = catalogue
         .submit_extraction(runner.root(), track_id, "cancel me", None)
         .unwrap();
@@ -495,7 +536,7 @@ fn scenarios() {
         .unwrap();
     let job = wait_for(&catalogue, crash, |j| j.state == "failed");
     assert!(job.reason.unwrap().contains("closed stdout"));
-    assert_eq!(catalogue.extraction_results(track_id).unwrap().len(), 3);
+    assert_eq!(catalogue.extraction_results(track_id).unwrap().len(), 6);
 
     let interrupted = catalogue
         .submit_extraction(runner.root(), track_id, "interrupt", None)

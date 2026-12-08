@@ -74,7 +74,7 @@ export function startDemo() {
       { id: 1, startedAtMs: 1_790_000_000_000, listenedMs: 201_000, counted: true, outcome: 'ended' },
       { id: 2, startedAtMs: 1_789_900_000_000, listenedMs: 31_000, counted: false, outcome: 'skipped' }] }),
     list_regions: () => [{ id: 1, contentId: 1, sampleRate: 44_100, startSample: 1_323_000, endSample: 3_969_000 }],
-    extraction_results: () => [{ id: 1, label: 'ボーカル', status: 'done' }, { id: 2, label: 'ピアノ', status: 'held', details: { reason: 'ほかの楽器と重なっています。' } }],
+    extraction_results: () => [{ id: 1, label: 'ボーカル', status: 'done', chosen: true }, { id: 2, label: 'ピアノ', status: 'held', chosen: false, details: { reason: 'ほかの楽器と重なっています。' } }],
     extraction_queue: () => ({ paused: false, jobs }),
     queue_preview: () => queue,
     upcoming_page: ({ offset, limit }: { offset: number; limit: number }) => queue.slice(offset, offset + limit),
@@ -85,6 +85,7 @@ export function startDemo() {
     tag_artwork: () => [],
     scan_paths: () => sources,
     'plugin:dialog|open': () => ['C:\\Music\\新しい録音'],
+    choose_version: () => undefined,
     play_view: ({ trackId }: { trackId: number }) => {
       const index = tracks.findIndex(track => track.id === trackId)
       current = tracks[index]

@@ -369,7 +369,7 @@ function Inspector({ track, enqueue, visible, openJobs, playDerived, historyRevi
           {visible && <Regions key={track.id} trackId={track.id} extract={region => setExtractSource({ track, region })}
             sampleRate={detail?.sampleRate ?? null} durationSamples={detail?.durationSamples ?? null} />}
         </>}
-        {tab === '派生' && visible && <DerivedResults key={track.id} trackId={track.id} play={playDerived} />}
+        {tab === '派生' && visible && <DerivedResults key={track.id} track={track} play={playDerived} />}
         {tab === 'タグ' && <dl className="metadata">
           <dt>タイトル</dt><dd>{track.title}</dd>
           <dt>アーティスト</dt><dd>{track.artist ?? unknown}</dd>

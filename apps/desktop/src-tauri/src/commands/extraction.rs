@@ -102,3 +102,18 @@ pub async fn play_extraction(state: State<'_, Arc<Desktop>>, id: i64) -> Command
     })
     .await
 }
+
+#[tauri::command]
+pub async fn choose_version(
+    state: State<'_, Arc<Desktop>>,
+    track_id: i64,
+    result_id: Option<i64>,
+) -> CommandResult<()> {
+    blocking(state, move |desktop| {
+        desktop
+            .catalogue()?
+            .choose_version(track_id, result_id)
+            .map_err(message)
+    })
+    .await
+}

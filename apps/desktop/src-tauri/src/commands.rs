@@ -452,6 +452,15 @@ fn playable(catalogue: &Catalogue, track_id: i64) -> CommandResult<TrackDetails>
         .ok_or_else(|| format!("No readable location for track {track_id}"))
 }
 
+/// The track in the version chosen for listening.
+fn listened(catalogue: &Catalogue, track_id: i64) -> CommandResult<TrackDetails> {
+    let mut track = playable(catalogue, track_id)?;
+    catalogue
+        .apply_chosen_versions(std::slice::from_mut(&mut track))
+        .map_err(message)?;
+    Ok(track)
+}
+
 #[tauri::command]
 pub async fn save_region(
     state: State<'_, Arc<Desktop>>,
@@ -503,7 +512,7 @@ pub async fn play_track(state: State<'_, Arc<Desktop>>, track_id: i64) -> Comman
     blocking(state, move |desktop| {
         desktop
             .player
-            .play(&playable(&desktop.catalogue()?, track_id)?)
+            .play(&listened(&desktop.catalogue()?, track_id)?)
     })
     .await
 }
@@ -524,7 +533,7 @@ pub async fn set_queue(state: State<'_, Arc<Desktop>>, track_ids: Vec<i64>) -> C
         let catalogue = desktop.catalogue()?;
         let tracks = track_ids
             .into_iter()
-            .map(|id| playable(&catalogue, id))
+            .map(|id| listened(&catalogue, id))
             .collect::<CommandResult<Vec<_>>>()?;
         desktop.player.queue(&tracks)
     })
@@ -541,7 +550,7 @@ pub async fn play_view(
 ) -> CommandResult<()> {
     blocking(state, move |desktop| {
         let catalogue = desktop.catalogue()?;
-        let tracks = match view {
+        let mut tracks = match view {
             Some(view) => catalogue.library_view_queue_from(&view, &query, track_id, location_id),
             None => catalogue.playback_queue(&query, track_id),
         }
@@ -550,6 +559,12 @@ pub async fn play_view(
             track.hit.track_id != track_id || location_id.is_some_and(|id| track.hit.file_id != id)
         }) {
             return Err(format!("Track {track_id} is no longer in this view"));
+        }
+        // A row of a source group names one file, and that file is what plays.
+        if location_id.is_none() {
+            catalogue
+                .apply_chosen_versions(&mut tracks)
+                .map_err(message)?;
         }
         desktop.player.play_queue(&tracks)
     })
@@ -586,7 +601,7 @@ pub async fn enqueue_track(state: State<'_, Arc<Desktop>>, track_id: i64) -> Com
     blocking(state, move |desktop| {
         desktop
             .player
-            .enqueue(playable(&desktop.catalogue()?, track_id)?)
+            .enqueue(listened(&desktop.catalogue()?, track_id)?)
     })
     .await
 }
@@ -662,6 +677,7 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
         extraction::retry_extraction,
         extraction::extraction_results,
         extraction::play_extraction,
+        extraction::choose_version,
     ])
 }
 

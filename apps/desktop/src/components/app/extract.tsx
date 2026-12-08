@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { SavedRegion, TrackRow } from '@/lib/api'
@@ -87,7 +88,8 @@ const inputHoldReasons = new Map([
   ['no_eligible_stereo_mix', '完成版のステレオミックスとして使える音声が見つかりませんでした。'],
 ])
 
-export function DerivedResults({ trackId, play }: { trackId: number, play: (id: number) => void }) {
+export function DerivedResults({ track, play }: { track: TrackRow, play: (id: number) => void }) {
+  const trackId = track.id
   const [results, setResults] = useState<ExtractionResult[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -96,16 +98,33 @@ export function DerivedResults({ trackId, play }: { trackId: number, play: (id: 
     setError(null)
   }, setError), [trackId])
 
+  function choose(resultId: number | null) {
+    void extraction.choose(trackId, resultId).then(() => extraction.results(trackId)).then(setResults)
+      .catch(reason => setError(String(reason)))
+  }
+
+  // A video without playable audio has no original to listen to, so it has no choice either.
+  const choice = (chosen: boolean, resultId: number | null) => !track.extractionOnly && (chosen ? <Badge>聴く版</Badge>
+    : <Button variant="outline" size="sm" onClick={() => choose(resultId)}
+      data-testid={'choose-version-' + (resultId ?? 'original')}>この版を聴く</Button>)
+
   return <div data-testid="derived-results" className="derived-results">
     {error && <span role="alert" className="error">結果を取得できませんでした。 {error}</span>}
     {!error && results === null && <span role="status">結果を読み込み中…</span>}
     {!error && results?.length === 0 && <span className="muted">取り出しの結果はまだありません。</span>}
+    {!!results?.length && <div className="extract-source">
+      <strong>原本</strong>
+      <div className="flex items-center gap-2">{choice(!results.some(result => result.chosen), null)}</div>
+    </div>}
     {results?.map(result => <div key={result.id} className="extract-source" data-testid={'derived-result-' + result.id}
       data-result-status={result.status}>
       <strong>{result.label}</strong>
       <span className="extraction-state">{resultStatus[result.status]}</span>
       {result.status === 'held' && <span className="muted">{inputHoldReasons.get(result.details?.reason ?? '')}</span>}
-      {result.status === 'done' && <Button variant="outline" size="sm" onClick={() => play(result.id)} data-testid={'derived-play-' + result.id}>再生</Button>}
+      {result.status === 'done' && <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => play(result.id)} data-testid={'derived-play-' + result.id}>再生</Button>
+        {choice(result.chosen, result.id)}
+      </div>}
     </div>)}
   </div>
 }
