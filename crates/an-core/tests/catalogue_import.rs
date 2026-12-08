@@ -95,7 +95,7 @@ fn creates_and_reopens_the_versioned_wal_catalogue() {
     let mode: String = conn
         .pragma_query_value(None, "journal_mode", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 8);
+    assert_eq!(version, 9);
     assert_eq!(mode, "wal");
     for table in [
         "work",
@@ -126,10 +126,10 @@ fn creates_and_reopens_the_versioned_wal_catalogue() {
         assert!(exists, "missing {table}");
     }
     Catalogue::open(&path).unwrap();
-    conn.pragma_update(None, "user_version", 9).unwrap();
+    conn.pragma_update(None, "user_version", 10).unwrap();
     assert!(matches!(
         Catalogue::open(path),
-        Err(CatalogueError::UnsupportedSchema(9))
+        Err(CatalogueError::UnsupportedSchema(10))
     ));
 }
 

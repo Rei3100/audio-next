@@ -40,6 +40,7 @@ export interface ExtractionResult {
   id: number
   label: string
   status: 'done' | 'none' | 'held' | 'unsupported'
+  chosen: boolean
   details?: { reason?: string }
 }
 
@@ -51,6 +52,7 @@ export const extraction = {
   cancel: (id: number) => invoke<void>('cancel_extraction', { id }),
   retry: (id: number) => invoke<void>('retry_extraction', { id }),
   results: (trackId: number) => invoke<ExtractionResult[]>('extraction_results', { trackId }),
+  choose: (trackId: number, resultId: number | null) => invoke<void>('choose_version', { trackId, resultId }),
   play: (id: number) => invoke<void>('play_extraction', { id }),
 }
 

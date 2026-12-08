@@ -5,6 +5,7 @@ pub use runner::ExtractionRunner;
 pub(crate) use runner::video_probe;
 
 use std::{
+    collections::HashMap,
     error::Error,
     path::{Path, PathBuf},
 };
@@ -53,6 +54,7 @@ pub struct ExtractionResult {
     pub id: i64,
     pub label: String,
     pub status: String,
+    pub chosen: bool,
     pub details: Value,
 }
 
@@ -206,7 +208,9 @@ impl Catalogue {
 
     pub fn extraction_results(&self, track_id: i64) -> Result<Vec<ExtractionResult>> {
         let mut query = self.conn.prepare(
-            "SELECT r.id, r.label, r.status, r.details FROM extraction_result r
+            "SELECT r.id, r.label, r.status, r.details,
+             EXISTS (SELECT 1 FROM chosen_version v WHERE v.result_id = r.id)
+             FROM extraction_result r
              JOIN extraction_job j ON j.id = r.job_id WHERE j.track_id = ?1 ORDER BY r.id DESC",
         )?;
         let rows = query.query_map([track_id], |row| {
@@ -215,9 +219,56 @@ impl Catalogue {
                 label: row.get(1)?,
                 status: row.get(2)?,
                 details: json_column(row, 3)?,
+                chosen: row.get(4)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Chooses the version of a track that plays: one of its results, or its original.
+    pub fn choose_version(&self, track_id: i64, result_id: Option<i64>) -> Result<()> {
+        let Some(result_id) = result_id else {
+            self.conn
+                .execute("DELETE FROM chosen_version WHERE track_id = ?1", [track_id])?;
+            return Ok(());
+        };
+        let chosen = self.conn.execute(
+            "INSERT INTO chosen_version (track_id, result_id)
+             SELECT j.track_id, r.id FROM extraction_result r JOIN extraction_job j ON j.id = r.job_id
+             WHERE j.track_id = ?1 AND r.id = ?2 AND r.derived_id IS NOT NULL
+             ON CONFLICT (track_id) DO UPDATE SET result_id = excluded.result_id",
+            params![track_id, result_id],
+        )?;
+        if chosen == 0 {
+            return Err(format!("Result {result_id} is not a version of track {track_id}").into());
+        }
+        Ok(())
+    }
+
+    /// Replaces the audio of each track with its chosen version. The track keeps its identity and tags.
+    pub fn apply_chosen_versions(&self, tracks: &mut [TrackDetails]) -> Result<()> {
+        let chosen = self
+            .conn
+            .prepare("SELECT track_id, result_id FROM chosen_version")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<rusqlite::Result<HashMap<i64, i64>>>()?;
+        for track in tracks {
+            let Some(&result) = chosen.get(&track.hit.track_id) else {
+                continue;
+            };
+            let version = self
+                .extraction_playback(result)?
+                .ok_or_else(|| format!("The chosen version of {} is missing", track.hit.title))?;
+            track.hit.source = version.hit.source;
+            track.hit.file_id = version.hit.file_id;
+            track.codec = version.codec;
+            track.sample_rate = version.sample_rate;
+            track.channels = version.channels;
+            track.bit_depth = version.bit_depth;
+            track.duration_samples = version.duration_samples;
+            track.size = version.size;
+        }
+        Ok(())
     }
 
     pub fn extraction_playback(&self, id: i64) -> Result<Option<TrackDetails>> {
