@@ -306,8 +306,6 @@
     ".agents/skills/worktree-delegation/SKILL.md",
     ".claude/skills/worktree-delegation/SKILL.md",
     "docs/adr/the-desktop-is-tauri-with-a-rust-core-and-separate-workers.md",
-    ".agents/skills/project-board/SKILL.md",
-    ".claude/skills/project-board/SKILL.md",
     ".agents/skills/visual-debugging/SKILL.md",
     ".claude/skills/visual-debugging/SKILL.md",
     ".agents/skills/speed-up/SKILL.md",
@@ -322,12 +320,8 @@
       "blob_oid": "d90f9b26728f5e46f6125487022a6acfc9d697b7",
       "reason": "Third-party attribution and licence texts reviewed against local release inputs and the inspected Windows bundle."
     },
-    ".github/pull_request_template.md": {
-      "blob_oid": "0236be823e77f5b95577c2c5c809f9a0851654aa",
-      "reason": "Pull request template derived from the repository CI and review contract."
-    },
     "README.md": {
-      "blob_oid": "877aed896f676ed49e24a31d5e37d459009a5a2a",
+      "blob_oid": "48ae2b02d7f2fa4e4bd2f15287091200c455d6ce",
       "reason": "Project overview and build commands based on the repository's product and CI documentation."
     },
     "apps/desktop/src-tauri/icons/icon.ico": {
@@ -475,7 +469,7 @@
       "reason": "Content, rights and privacy reviewed; work names replaced by corpus ids and machine paths by environment names (2026-11-11)"
     },
     "README.ja.md": {
-      "blob_oid": "b019c46f1a23eb87e0dafff3cb7cf6c53daa6f7a",
+      "blob_oid": "9aa53124725f6917d61b6ad74f71dd305bd1317e",
       "reason": "Japanese version of README.md, written for this repository."
     }
   },

@@ -10,8 +10,8 @@ listen to. The name is a working name.
 - **It works on your machine.** Audio never leaves the PC, and each lookup or download asks for permission first.
 - **Music from finished video.** The aim is to extract wanted music from the finished stereo mix, keeping the singing.
 
-It is in development, and there is no release yet. [The capabilities](docs/PRODUCT.md) say what works and what comes
-next.
+It is in development, and there is no release yet. [What it is for](docs/PRODUCT.md) and the
+[open issues](../../issues) say where it is going.
 
 ## Build and test
 
