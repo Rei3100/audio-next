@@ -1,13 +1,12 @@
 # The gates
 
-The gates check what leaves this machine and what is installed on it. Their Python uses only the standard library.
+The gates check what leaves this machine. Their Python uses only the standard library.
 The copies that run are in `C:\ProgramData\DevEnv\gates`, which only an administrator can change.
 
 | Gate | What it does |
 |---|---|
 | `public_guard.py` | reads a commit, the index or the working tree and refuses anything private |
 | `gated-gh.cmd` | the only way to GitHub: inspects every title, body and commit, then sends it to the one repository |
-| `deploy-gated.cmd` | checks a release candidate and selects it as the installed application |
 | `surface_scan.py` | looks through what the public repository already shows |
 
 ## Checking what is published
@@ -53,14 +52,11 @@ that commit through another channel than the checkout. `-WhatIf` shows
 what would happen without changing anything.
 
 ```powershell
-./gates/install_gates.ps1 -TrustedMain <commit> -Repository <checkout> -DeployRoot <folder> -ApprovalFile <file> -Python <python.exe>
+./gates/install_gates.ps1 -TrustedMain <commit> -Repository <checkout> -Python <python.exe>
 ```
 
 - `-Target` is a new folder. To replace the installed copy, rename `gates` to `gates-<old commit>` and install in its
   place; to go back, rename them back. `C:\ProgramData\DevEnv` is writable by Administrators and SYSTEM alone.
 - The installer records where `git.exe`, `gh.exe` and `python.exe` are, so they have to be copies that only an
   administrator can change, and the gates are installed again when Git or GitHub CLI is updated.
-- The Start menu starts the application with that `pythonw.exe` and
-  `-I -B "<gates>\deploy_gated.py" --installed --launch`, with `--diagnostic` for the diagnostic one.
-- The gates prevent mistakes. They do not isolate other programs running under the same Windows account, and they do not
-  check who can write to the deployment root: the administrator restricts that with its ACLs.
+- The gates prevent mistakes. They do not isolate other programs running under the same Windows account.

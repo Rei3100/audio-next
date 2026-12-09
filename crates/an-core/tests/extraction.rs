@@ -154,19 +154,16 @@ fn write_worker_caches(sound: &str) {
 fn cache_scenarios() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let release = root.join("releases").join("a".repeat(64));
-    let runtime = release.join("runtime/worker-111111111111");
+    let install = root.join("installed");
+    let runtime = install.join("worker");
     let external_runtime = root.join("external-runtime");
+    let development = root.join("development");
     fs::create_dir_all(&runtime).unwrap();
     fs::create_dir(&external_runtime).unwrap();
-    fs::create_dir(release.join("models")).unwrap();
-    fs::write(
-        release.join("bundle.json"),
-        r#"{"worker":{"name":"worker-111111111111"}}"#,
-    )
-    .unwrap();
-    let app = release.join("audio-next.exe");
-    let development_app = root.join("audio-next.exe");
+    fs::create_dir(&development).unwrap();
+    fs::create_dir(install.join("models")).unwrap();
+    let app = install.join("audio-next.exe");
+    let development_app = development.join("audio-next.exe");
     let external_python = external_runtime.join("python.exe");
     let executable = env::current_exe().unwrap();
     for path in [
@@ -181,7 +178,7 @@ fn cache_scenarios() {
     }
     let mut failed = Vec::new();
     for (case, cwd, state) in [
-        ("release", release.as_path(), "."),
+        ("installed", install.as_path(), "."),
         ("runtime", external_runtime.as_path(), "."),
         ("numba", root, "./numba-state"),
         ("overrides", root, "./override-state"),
@@ -201,7 +198,7 @@ fn cache_scenarios() {
         if case == "runtime" {
             command
                 .env("AN_WORKER_PYTHON", &external_python)
-                .env("AN_MODELS_DIR", release.join("models"));
+                .env("AN_MODELS_DIR", install.join("models"));
         }
         if case == "numba" {
             command.env("NUMBA_CACHE_LOCATOR_CLASSES", "InTreeCacheLocator");
@@ -280,14 +277,14 @@ fn cache_scenario(case: &str) {
         matches!(j.state.as_str(), "completed" | "failed")
     });
     match case {
-        "release" | "runtime" | "read-only" => {
+        "installed" | "runtime" | "read-only" => {
             if case != "read-only" {
                 assert!(!cache.exists(), "cache was created in the {case}");
             }
             let expected = if case == "read-only" {
                 "not writable"
             } else {
-                "release or worker runtime"
+                "installed application or worker runtime"
             };
             assert_eq!(job.state, "failed");
             assert!(
@@ -411,7 +408,7 @@ fn scenarios() {
         .submit_extraction(runner.root(), track_id, "missing settings", None)
         .unwrap();
     let job = wait_for(&catalogue, unconfigured, |j| j.state == "failed");
-    assert!(job.reason.unwrap().contains("AN_WORKER_PYTHON"));
+    assert!(job.reason.unwrap().contains("install-windows-app/scripts/install.py"));
 
     for (key, path) in [
         ("AN_WORKER_PYTHON", env::current_exe().unwrap()),

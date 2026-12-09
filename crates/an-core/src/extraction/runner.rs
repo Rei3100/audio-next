@@ -240,7 +240,7 @@ fn prepare_cache_dir(path: &Path, state: &Path, protected: &[PathBuf]) -> Result
         .any(|directory| resolved.starts_with(directory))
     {
         return Err(format!(
-            "Worker cache cannot be inside the release or worker runtime: {}",
+            "Worker cache cannot be inside the installed application or worker runtime: {}",
             path.display()
         )
         .into());
@@ -310,7 +310,7 @@ fn worker_command(
     let state = std::path::absolute(state)?;
     let resolved_state = state.canonicalize()?;
     let runtime = worker_runtime(python, exe);
-    let protected = [installed_release(exe), runtime.as_deref()]
+    let protected = [exe.and_then(Path::parent), runtime.as_deref()]
         .into_iter()
         .flatten()
         .map(Path::canonicalize)
@@ -412,17 +412,11 @@ pub(crate) fn video_probe(
 impl Worker {
     fn start(catalogue: &Catalogue, state: &Path, probe_only: bool) -> Result<Self> {
         let exe = env::current_exe().ok();
-        let (configured_python, configured_models) = if bundled_release(exe.as_deref()).is_some() {
-            (None, None)
+        let configured_python = setting(catalogue, "AN_WORKER_PYTHON")?;
+        let configured_models = if probe_only {
+            None
         } else {
-            (
-                setting(catalogue, "AN_WORKER_PYTHON")?,
-                if probe_only {
-                    None
-                } else {
-                    setting(catalogue, "AN_MODELS_DIR")?
-                },
-            )
+            setting(catalogue, "AN_MODELS_DIR")?
         };
         let deployed_python = configured_python.is_none();
         let (python, models) = worker_paths(
@@ -540,16 +534,8 @@ fn setting(catalogue: &Catalogue, name: &str) -> Result<Option<PathBuf>> {
         .map(PathBuf::from))
 }
 
-fn installed_release(exe: Option<&Path>) -> Option<&Path> {
-    let release = exe?.parent()?;
-    (release.parent()?.file_name()? == "releases").then_some(release)
-}
-
-fn bundled_release(exe: Option<&Path>) -> Option<&Path> {
-    let release = installed_release(exe)?;
-    let name = release.file_name()?.to_str()?;
-    (name.len() == 64 && name.bytes().all(|byte| byte.is_ascii_hexdigit())).then_some(release)
-}
+/// The script that installs the worker and models beside the executable, as a path from the repository root.
+const INSTALL_SCRIPT: &str = ".agents/skills/install-windows-app/scripts/install.py";
 
 fn worker_paths(
     python: Option<PathBuf>,
@@ -557,50 +543,16 @@ fn worker_paths(
     exe: Option<&Path>,
     probe_only: bool,
 ) -> Result<(PathBuf, Option<PathBuf>)> {
-    if let Some(release) = bundled_release(exe) {
-        let marker: Value = serde_json::from_slice(&fs::read(release.join("bundle.json"))?)?;
-        let name = marker["worker"]["name"]
-            .as_str()
-            .filter(|name| {
-                name.strip_prefix("worker-").is_some_and(|suffix| {
-                    suffix.len() == 12 && suffix.bytes().all(|byte| byte.is_ascii_hexdigit())
-                })
-            })
-            .ok_or("Invalid bundled worker name")?;
-        let python = release.join("runtime").join(name).join("python.exe");
-        let models = release.join("models");
-        if !python.is_file() || (!probe_only && !models.is_dir()) {
-            return Err("The bundled worker or models are missing".into());
-        }
-        return Ok((python, (!probe_only).then_some(models)));
-    }
-    let root = installed_release(exe)
-        .and_then(Path::parent)
-        .and_then(Path::parent);
     let python = match python {
         Some(path) => path,
         None => {
-            let pointer = root.map(|root| root.join("runtime/current.txt")).ok_or(
-                "AN_WORKER_PYTHON is not configured and the executable is outside releases/<version>",
-            )?;
-            let name = fs::read_to_string(&pointer).map_err(|err| {
-                format!(
-                    "AN_WORKER_PYTHON is not configured and could not read {}: {err}",
-                    pointer.display()
-                )
-            })?;
-            let name = name.trim_start_matches('\u{feff}').trim();
-            let mut components = Path::new(name).components();
-            if !name.starts_with("worker-")
-                || !matches!(components.next(), Some(Component::Normal(part)) if part == name)
-                || components.next().is_some()
-            {
-                return Err(format!("Invalid worker runtime name in {}", pointer.display()).into());
-            }
-            let path = pointer.with_file_name(name).join("python.exe");
+            let installed = exe
+                .and_then(Path::parent)
+                .ok_or("AN_WORKER_PYTHON is not configured and the executable path is unknown")?;
+            let path = installed.join("worker").join("python.exe");
             if !path.is_file() {
                 return Err(format!(
-                    "AN_WORKER_PYTHON is not configured and the deployed worker was not found: {}",
+                    "The installed worker is missing at {}: run {INSTALL_SCRIPT} to install the application",
                     path.display()
                 )
                 .into());
@@ -611,19 +563,28 @@ fn worker_paths(
     if probe_only {
         return Ok((python, None));
     }
-    let (models, source) = match models {
-        Some(path) => (path, "AN_MODELS_DIR"),
-        None => (
-            root.ok_or(
-                "AN_MODELS_DIR is not configured and the executable is outside releases/<version>",
-            )?
-            .join("models"),
-            "The deployed models directory (AN_MODELS_DIR is not configured)",
-        ),
+    let models = match models {
+        Some(path) => {
+            if !path.is_dir() {
+                return Err(format!("AN_MODELS_DIR is not a directory: {}", path.display()).into());
+            }
+            path
+        }
+        None => {
+            let installed = exe
+                .and_then(Path::parent)
+                .ok_or("AN_MODELS_DIR is not configured and the executable path is unknown")?;
+            let path = installed.join("models");
+            if !path.is_dir() {
+                return Err(format!(
+                    "The installed models are missing at {}: run {INSTALL_SCRIPT} to install the application",
+                    path.display()
+                )
+                .into());
+            }
+            path
+        }
     };
-    if !models.is_dir() {
-        return Err(format!("{source} is not a directory: {}", models.display()).into());
-    }
     Ok((python, Some(models)))
 }
 
@@ -634,10 +595,10 @@ mod worker_path_tests {
     #[test]
     fn probe_and_extraction_commands_share_the_state_cache() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let release = temp.path().join("releases/v1");
-        let exe = release.join("audio-next.exe");
-        let python = release.join("runtime/python.exe");
-        let models = release.join("models");
+        let install = temp.path().join("audio-next");
+        let exe = install.join("audio-next.exe");
+        let python = install.join("worker").join("python.exe");
+        let models = install.join("models");
         let state = temp.path().join("state");
         fs::create_dir_all(python.parent().unwrap())?;
         fs::create_dir(&state)?;
@@ -660,58 +621,41 @@ mod worker_path_tests {
             }));
         }
         assert!(cache.is_absolute() && cache.is_dir());
-        assert!(worker_command(&python, None, true, &release, Some(&exe)).is_err());
-        assert!(!release.join("worker-cache").exists());
+        assert!(worker_command(&python, None, true, &install, Some(&exe)).is_err());
+        assert!(!install.join("worker-cache").exists());
         Ok(())
     }
 
     #[test]
-    fn bundled_release_uses_its_own_worker_and_models() -> Result<()> {
+    fn installed_layout_uses_the_worker_and_models_beside_the_executable() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let releases = temp.path().join("releases");
-        for (digit, worker) in [("a", "worker-111111111111"), ("b", "worker-222222222222")] {
-            let release = releases.join(digit.repeat(64));
-            let python = release.join("runtime").join(worker).join("python.exe");
-            let models = release.join("models");
-            fs::create_dir_all(python.parent().unwrap())?;
-            fs::create_dir(&models)?;
-            fs::write(&python, [])?;
-            fs::write(
-                release.join("bundle.json"),
-                format!(r#"{{"worker":{{"name":"{worker}"}}}}"#),
-            )?;
-            let configured = Some(temp.path().join("external"));
-            assert_eq!(
-                worker_paths(
-                    configured.clone(),
-                    configured,
-                    Some(&release.join("audio-next.exe")),
-                    false
-                )?,
-                (python, Some(models))
-            );
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn finds_deployed_paths_and_preserves_explicit_overrides() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let root = temp.path();
-        let exe = root.join("releases/v1/audio-next.exe");
-        let models = root.join("models");
-        let python = root.join("runtime/worker-abcd/python.exe");
+        let install = temp.path().join("audio-next");
+        let exe = install.join("audio-next.exe");
+        let python = install.join("worker").join("python.exe");
+        let models = install.join("models");
         fs::create_dir_all(python.parent().unwrap())?;
         fs::create_dir(&models)?;
-        fs::write(root.join("runtime/current.txt"), "\u{feff}worker-abcd\r\n")?;
         fs::write(&python, [])?;
         assert_eq!(
             worker_paths(None, None, Some(&exe), false)?,
             (python.clone(), Some(models.clone()))
         );
+        assert_eq!(worker_paths(None, None, Some(&exe), true)?, (python.clone(), None));
+        Ok(())
+    }
 
+    #[test]
+    fn explicit_settings_win_over_the_installed_folder() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let install = temp.path().join("audio-next");
+        let exe = install.join("audio-next.exe");
+        let python = install.join("worker").join("python.exe");
+        let models = install.join("models");
+        fs::create_dir_all(python.parent().unwrap())?;
+        fs::create_dir(&models)?;
+        fs::write(&python, [])?;
         let configured_python = PathBuf::from("python-on-path");
-        let configured_models = root.join("custom-models");
+        let configured_models = temp.path().join("custom-models");
         fs::create_dir(&configured_models)?;
         assert_eq!(
             worker_paths(Some(configured_python.clone()), None, Some(&exe), false)?,
@@ -725,50 +669,40 @@ mod worker_path_tests {
             worker_paths(None, Some(configured_models.clone()), Some(&exe), false)?,
             (python, Some(configured_models))
         );
-        assert_eq!(
-            worker_paths(
-                None,
-                None,
-                Some(&root.join("releases/older/audio-next.exe")),
-                false
-            )?,
-            (
-                root.join("runtime/worker-abcd/python.exe"),
-                Some(root.join("models"))
-            )
-        );
         Ok(())
     }
 
     #[test]
-    fn reports_missing_and_invalid_deployment_paths() -> Result<()> {
+    fn the_install_message_names_a_script_the_repository_holds() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let script = INSTALL_SCRIPT.split('/').fold(root, |path, part| path.join(part));
+        assert!(script.is_file(), "{} does not exist", script.display());
+    }
+
+    #[test]
+    fn reports_what_an_incomplete_installation_is_missing() -> Result<()> {
         let temp = tempfile::tempdir()?;
-        let root = temp.path();
-        let exe = root.join("releases/v1/audio-next.exe");
-        let pointer = root.join("runtime/current.txt");
+        let install = temp.path().join("audio-next");
+        let exe = install.join("audio-next.exe");
+        let python = install.join("worker").join("python.exe");
+        let shown = python.display().to_string();
         let error = worker_paths(None, None, Some(&exe), false)
             .unwrap_err()
             .to_string();
-        assert!(error.contains("AN_WORKER_PYTHON") && error.contains("current.txt"));
+        assert!(error.contains(shown.as_str()) && error.contains(INSTALL_SCRIPT));
 
-        fs::create_dir(root.join("runtime"))?;
-        fs::write(&pointer, "worker-foo/../bar")?;
-        assert!(
-            worker_paths(None, None, Some(&exe), false)
-                .unwrap_err()
-                .to_string()
-                .contains("Invalid worker runtime name")
-        );
+        fs::create_dir_all(python.parent().unwrap())?;
+        fs::write(&python, [])?;
+        let models = install.join("models").display().to_string();
+        let error = worker_paths(None, None, Some(&exe), false)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains(models.as_str()) && error.contains(INSTALL_SCRIPT));
 
-        fs::write(pointer, "worker-foo")?;
+        assert!(worker_paths(None, None, Some(&exe), true).is_ok());
+        let missing = temp.path().join("elsewhere").join("models");
         assert!(
-            worker_paths(None, None, Some(&exe), false)
-                .unwrap_err()
-                .to_string()
-                .contains("python.exe")
-        );
-        assert!(
-            worker_paths(Some("python".into()), None, Some(&exe), false)
+            worker_paths(None, Some(missing), Some(&exe), false)
                 .unwrap_err()
                 .to_string()
                 .contains("AN_MODELS_DIR")

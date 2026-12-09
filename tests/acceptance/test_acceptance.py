@@ -14,6 +14,12 @@ import run_acceptance as acceptance
 from run_acceptance import ROOT, Report, Unverified, evidence_directory, parse_args, run, worker_environment
 
 
+@pytest.fixture(autouse=True)
+def standard_user_session(monkeypatch):
+    """Runs every test as from a standard user session, since run() refuses an elevated one before it does anything."""
+    monkeypatch.setattr("hidden_desktop.elevated", lambda: False)
+
+
 def test_fixtures_are_tagged_silent_flac_and_zip_is_byte_identical(tmp_path):
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
@@ -107,7 +113,7 @@ def test_report_keyboard_shortcut_waits_for_dialog(tmp_path, monkeypatch, opens_
     ("worker.exe", None, False, "Extraction requires both"),
     (None, "models", False, "Extraction requires both"),
     ("worker.exe", "models", False, "No connection"),
-    (None, None, True, "Deployed worker requires --exe inside releases/<version>"),
+    (None, None, True, "Installed worker requires worker\python.exe and models\ beside --exe"),
 ])
 def test_missing_release_executable_still_emits_all_stage_results_and_cleans_up(
     tmp_path, monkeypatch, worker, models, deployed, reason,
@@ -156,8 +162,10 @@ def test_restart_reuses_worker_mode_and_state_until_final_cleanup(tmp_path, monk
     for check in ("check_ime", "check_playback", "check_zip", "check_dpi", "check_tags",
                   "check_views", "check_listening", "check_now_playing"):
         monkeypatch.setattr(acceptance, check, Mock())
-    exe = tmp_path / "releases" / "abcd123" / "audio-next.exe"
-    exe.parent.mkdir(parents=True)
+    exe = tmp_path / "installed" / "audio-next.exe"
+    (exe.parent / "worker").mkdir(parents=True)
+    (exe.parent / "worker" / "python.exe").touch()
+    (exe.parent / "models").mkdir()
     exe.touch()
     evidence = tmp_path / "evidence"
     evidence.mkdir()
@@ -329,7 +337,7 @@ def test_entry_refuses_elevation_before_preparing_evidence_or_running_tools(monk
         argv.append("--deployed-worker")
     monkeypatch.setattr(sys, "argv", argv)
     monkeypatch.setattr(hidden_desktop, "elevated", lambda: True)
-    for name in ("evidence_directory", "deployed_bundle_identity", "build_fixtures"):
+    for name in ("evidence_directory", "build_fixtures"):
         monkeypatch.setattr(acceptance, name, Mock(side_effect=AssertionError(f"called {name} while elevated")))
     monkeypatch.setattr(subprocess, "Popen", Mock(side_effect=AssertionError("started a process while elevated")))
 

@@ -71,7 +71,7 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 
 ### `gates/`, `scripts/` and `tests/`
 
-- `gates/` checks what leaves this machine and what is installed on it.
+- `gates/` checks what leaves this machine.
 - `scripts/` holds development tools, and `tests/` tests both.
 
 ## Code
@@ -173,8 +173,8 @@ Before committing, run what the change touches.
 
 ### Releases and docs
 
-- The owner has delegated installing on this machine, through the deployment gate (`release` skill). Publishing a
-  release is the owner's decision.
+- The owner has delegated installing on this machine (`install-windows-app` skill). Publishing a release is the
+  owner's decision.
 - When a change alters what a user does or sees, the same pull request updates the pages that describe it (`docs`
   skill). No test checks the documentation against the code.
 
@@ -196,7 +196,7 @@ steps these rules do not repeat.
 - `docs`: a change that alters what a user does or sees, or writing a page of README.md or `docs/`.
 - `pull-request`: starting a change, committing, opening a pull request, its review and CI, merging, cleaning up, and
   taking back another agent's branch.
-- `release`: building, installing or rolling back the application on this machine.
+- `install-windows-app`: building, installing, checking and quitting the application on this machine.
 - `speed-up`: making something faster or lighter, measuring the gain and checking the output.
 - `visual-debugging`: checking or changing how a screen looks.
 - `worktree-delegation`: handing part of the work to the local AI or another agent.

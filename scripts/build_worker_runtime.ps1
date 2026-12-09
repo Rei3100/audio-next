@@ -9,8 +9,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-if (-not $OutputDirectory -and -not $env:AN_DEPLOY_ROOT) {
-    throw 'Set AN_DEPLOY_ROOT or pass -OutputDirectory.'
+if (-not $OutputDirectory) {
+    throw 'Pass -OutputDirectory for the worker runtime folder to build into.'
 }
 if (-not $IsWindows -or
     [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {
@@ -42,15 +42,8 @@ $CandidateSha = $head
 $source = 'workers/separation'
 $hash = Get-StringHash "worker-runtime-v2`n$CandidateSha`n"
 $name = 'worker-' + $hash.Substring(0, 12)
-$output = if ($OutputDirectory) {
-    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
-}
-$parent = if ($OutputDirectory) {
-    Split-Path $output
-} else {
-    Join-Path ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:AN_DEPLOY_ROOT)) 'runtime'
-}
-if (-not $OutputDirectory) { $output = Join-Path $parent $name }
+$output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
+$parent = Split-Path $output
 if (Test-Path -LiteralPath $output) {
     $manifestPath = Join-Path $output 'manifest.json'
     if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
