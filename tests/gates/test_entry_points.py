@@ -976,3 +976,11 @@ def test_a_url_rewrite_rule_disables_the_trust(tmp_path, monkeypatch):
     empty.write_text("")
     monkeypatch.setenv("GIT_CONFIG", str(empty))   # narrows `git config` only; the rule still applies
     assert gh.guard.url_rewrites(tmp_path) is True
+
+
+def test_surface_scan_starts_its_commands_without_a_console_window(monkeypatch):
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **kw: calls.append(kw) or SimpleNamespace(returncode=0))
+    module("surface_scan").run(["gh", "--version"])
+    assert calls[0].get("creationflags", 0) & getattr(subprocess, "CREATE_NO_WINDOW", 0) == getattr(
+        subprocess, "CREATE_NO_WINDOW", 0)

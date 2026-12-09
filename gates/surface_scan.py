@@ -26,8 +26,9 @@ KINDS = ("issue_title", "issue_body", "pull_title", "pull_body", "issue_comment"
 
 
 def run(argv):
+    # The scheduled scan runs under pythonw, so a console child would open a window on the owner's desktop.
     return subprocess.run(argv, text=True, encoding="utf-8", capture_output=True,
-                          check=False, timeout=120)
+                          check=False, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 class ScanError(Exception):
