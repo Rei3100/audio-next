@@ -129,7 +129,6 @@
     "gates/install_gates.ps1",
     "gates/protected_env.ps1",
     "gates/protected_env.py",
-    "gates/ENTRY_POINTS.md",
     "tests/gates/test_entry_points.py",
     "tests/conftest.py",
     "gates/deploy-layout.json",
@@ -463,10 +462,6 @@
     "workers/separation/vendor/sfc_locoformer/spectral_feature_compression/core/model/model_wrapper.py": {
       "blob_oid": "4103f5ddc90fcd91ee57fcfe270c9b6843657d15",
       "reason": "Owner-reviewed source or asset; see THIRD_PARTY_NOTICES.md where applicable."
-    },
-    ".agents/skills/release/references/runbook.md": {
-      "blob_oid": "fe233d7529bbb995c58bb5f78657b2a617ed8914",
-      "reason": "Content, rights and privacy reviewed; work names replaced by corpus ids and machine paths by environment names (2026-11-11)"
     },
     "README.ja.md": {
       "blob_oid": "9aa53124725f6917d61b6ad74f71dd305bd1317e",
