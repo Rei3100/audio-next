@@ -68,8 +68,9 @@ fixing. The pull request says which AI reviewed it and what it found.
 
 A pull request may build on another's branch when it needs that change; its body says which. After the base merges with
 a squash, its commits are not on main: `git fetch origin`, check that `origin/main` holds the squash, and take the
-dependent over with `git rebase --onto origin/main <the base's last commit>` before its first push. A pushed branch
-takes `git merge origin/main` instead.
+dependent over with `git rebase --onto origin/main <its base>` before its first push. Its base is the commit it was
+built on, noted when the branch is made (`git merge-base <dependent> <base branch>`): after the base branch changes, its
+tip is another commit. A pushed branch takes `git merge origin/main` instead.
 
 ## 8. Another agent's branch
 
