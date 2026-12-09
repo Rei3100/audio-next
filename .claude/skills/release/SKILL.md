@@ -1,6 +1,6 @@
 ---
 name: release
-description: Build, install or roll back the application on this machine (インストール、リリース、元の版に戻す). Prepare or resume a release from exact package identities and existing acceptance receipts. Use for candidate build, freeze, independent verification, deployment or rollback requests, not ordinary development changes.
+description: Build the application from main, try it, install it on this machine through the deployment gate, and go back to the version before it. Use when asked to install, update or roll back the application (インストール、入れて、更新して、実機に反映、リリース、元の版に戻す), or whether the installed one is current. Not for an ordinary pull request (pull-request).
 ---
 
 Read and follow `.agents/skills/release/SKILL.md` relative to the checkout root.

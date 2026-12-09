@@ -26,7 +26,7 @@ def check_deploy_state(deploy_root, rollback):
         return
 
     invalid_deployment = ("current.txt does not name a bundle release; for an EXE-only installation "
-                          "use a fresh deployment root (.agents/skills/release/references/runbook.md step 4)")
+                          "use a fresh deployment root")
     try:
         identity = gate.current(deploy_root)
     except UnicodeDecodeError as error:

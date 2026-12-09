@@ -1,30 +1,92 @@
 ---
 name: release
-description: Build, install or roll back the application on this machine (インストール、リリース、元の版に戻す). Prepare or resume a release from exact package identities and existing acceptance receipts. Use for candidate build, freeze, independent verification, deployment or rollback requests, not ordinary development changes.
+description: Build the application from main, try it, install it on this machine through the deployment gate, and go back to the version before it. Use when asked to install, update or roll back the application (インストール、入れて、更新して、実機に反映、リリース、元の版に戻す), or whether the installed one is current. Not for an ordinary pull request (pull-request).
 ---
 
-# Release
+# Installing the application
 
-Paths are relative to the checkout root. Read "Prepare a local release" in `references/runbook.md` for the maintained commands. This skill chooses where to resume; the runbook owns the release procedure.
+A change counts as finished for the owner only when it is in the application they open. The gate in
+`C:\ProgramData\DevEnv\gates` selects what is installed: it takes only a bundle built from main, tried in full and
+approved, and it keeps the version before it. Everything below runs hidden.
 
-## Establish the existing stage
+A bundle is the executable, the worker and the models together. Changed bytes are a new bundle, and start again at step 2.
 
-Locate the task's existing handoff, candidate hashes, verdict and acceptance receipts. Use the private progress page and the deployment root's `current.txt` files to locate the installed application and worker runtime, then verify its actual artifact identity when the decision depends on deployment. A branch name, a PASS marker or the newest directory alone does not establish a stage.
+## 1. Where it stands
 
-| Evidence for the requested artifact | Next action |
-|---|---|
-| No package for the intended integrated commit | Build that exact commit with the Tauri build and `scripts/build_worker_runtime.ps1`, hidden, following the runbook |
-| Built package, no valid freeze | Run `scripts/freeze_candidate.py` to record the EXE, worker, required model files and retained rollback version |
-| Frozen bytes and manifest, missing packaged receipts | Run packaged acceptance on isolated copies of the frozen files, then attach its EXE-bound receipt with `--record-acceptance` |
-| Builder checks complete, no independent verdict for these bytes | Hand off the frozen identity and changed surfaces to a distinct verifier |
-| Independent PASS for these bytes and supported scope | Run the installed `deploy-gated.cmd --check-only`, then use the same gate for authorized deployment |
-| Candidate already installed with identity established | Complete only missing installed-path acceptance and release records |
-| FAIL, HOLD or contradictory identities | Resolve the concrete blocker; preserve the prior known-good release |
+`current.txt` in the deployment root (`AN_DEPLOY_ROOT`) names the installed bundle. Go on from the first step whose
+result does not exist for the commit being installed.
 
-Reuse a receipt only when artifact identity, relevant inputs/state, check scope and result match the current claim. Changed bytes require a new candidate; an old verdict does not certify it. Do not run workers from the frozen tree or modify it to make a check pass. Use the runbook's single installed-release comparison for stale A/B baselines, not a replay of intermediate candidates.
+## 2. Build
 
-## Finish the requested stage
+From a clean checkout of the main commit, with `CARGO_TARGET_DIR` outside it:
 
-The request and existing conversation determine permission to deploy, rollback, finalize or remove anything. A skill invocation or an independent PASS grants no new permission. Carry authorized preparation through to a concrete candidate before requesting any missing deployment authorization; do not ask again for authorization already given.
+1. `npm run tauri -- build` in `apps/desktop`.
+2. `scripts/build_worker_runtime.ps1 -CandidateSha <commit> -OutputDirectory <folder>` with the archives that
+   `workers/separation/README.md` names.
+3. Put them together in a new folder outside the checkout and the deployment root. It prints the worker's name.
 
-Run installed checks through the existing hidden/isolated Product-path harnesses. Preserve mutable user state and known-good rollback. Record the source commit, EXE/package hashes, verifier verdict, installed receipt, supported/unknown scope and rollback pointer in the existing release Evidence and release record; update the affected current/validation facts in the same commit. For authorized rollback, use the runbook command with the recorded retained version. Stop when the requested stage is achieved or its concrete blocker is recorded, not at a newly invented certification stage.
+   ```powershell
+   python -I -B scripts/assemble_candidate.py --commit <commit> --exe <exe> --worker <worker folder> --models <models folder> --output <candidate>
+   ```
+
+4. Freeze it. An update adds `--rollback <the identity in current.txt>`.
+
+   ```powershell
+   python -I -B scripts/freeze_candidate.py --candidate <candidate> --commit <commit> --worker <worker name> --deploy-root $env:AN_DEPLOY_ROOT
+   ```
+
+## 3. Try it
+
+On a copy, with `AN_EVIDENCE_DIR` a folder outside the checkout and `AN_ACCEPT_REAL_INPUT` a local recording the
+owner has allowed for this:
+
+```powershell
+$exe = python -I -B scripts/freeze_candidate.py --candidate <candidate> --prepare-acceptance <empty folder>
+python -B tests/acceptance/run_acceptance.py --exe $exe --deployed-worker
+```
+
+- WebView2 opens no window on the hidden desktop from an elevated session. From one, run
+  `tests/acceptance/run_limited.ps1 -Exe $exe -EvidenceDir <folder> -RealInput <recording>` instead.
+- Every stage passes, except a drop from Explorer, which cannot be tried this way.
+- A failed run is run once more, whole, on a new copy. After two failures the defect is fixed on main first.
+- `result.json` is never edited or put together from several runs. The evidence of a failed run is kept, and its copy goes
+  with `--discard-acceptance-copy <the copy>` alone.
+- The frozen candidate is never run or changed. Only the copy is.
+
+Copy `result.json` into the candidate as `acceptance.json` and record it:
+
+```powershell
+python -I -B scripts/freeze_candidate.py --candidate <candidate> --record-acceptance --discard-acceptance-copy <the copy>
+```
+
+## 4. Approval
+
+Another AI checks the build and the result of the trial for this bundle. The approvals are part of the installed gate, so
+the owner, as administrator, installs the gate again from a current main commit (`gates/README.md`) with an approval file
+that also keeps the installed version and the one before it:
+
+```json
+{"<bundle identity>": {"source_commit": "<commit>", "acceptance_sha256": "<hash>", "independent_review": true}}
+```
+
+An entry is written only after that check passed. Prepare the file and the exact command, see with `-WhatIf` that no tool
+is `refused`, hand both to the owner, and go on with other work. The agent does not approve its own bundle.
+
+## 5. Install
+
+```powershell
+pwsh -NoProfile -File scripts/deploy_local.ps1 -Candidate <candidate> -CheckOnly
+pwsh -NoProfile -File scripts/deploy_local.ps1 -Candidate <candidate>
+```
+
+The gate keeps the selected version and the one before it and removes older ones. `-Recover` is for when the installed
+version itself fails the check. Going back:
+
+```powershell
+pwsh -NoProfile -File scripts/deploy_local.ps1 -Rollback <the identity before>
+```
+
+## 6. Look at it
+
+Start it hidden, see that it opens on the owner's library and plays, and quit it. Report the commit, what was tried and
+what was not.

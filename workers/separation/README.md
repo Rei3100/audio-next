@@ -31,8 +31,6 @@ pwsh -NoProfile -File scripts/build_worker_runtime.ps1 -CandidateSha $env:AN_REL
 
 The build puts the dependency lock and both verified media executables into the local worker runtime. Its `manifest.json` records the candidate Git SHA, Python distribution, dependency lock SHA-256, FFmpeg and FFprobe identities, and the MSST commit and verified blob IDs under `verification`.
 
-The Windows resolution was taken from the existing S4 worker's saved requirements and checked against the installed distribution metadata. The two CUDA URLs came from the installed distributions' `direct_url.json` files. The resolution includes the installed setuptools version for the local package build. Wheel SHA-256 values present in the offline uv index metadata were exported with `uv pip compile --generate-hashes --format pylock.toml`. Installed Python packages alone do not retain the SHA-256 of their original wheel archives.
-
 To complete or regenerate the wheel hashes for this exact resolution, run the following commands with the selected uv executable. Add `--offline` after `--no-config` when the cache has all the needed metadata and hashes. An empty cache needs access to PyPI and the PyTorch CUDA wheel server.
 
 ```powershell
@@ -66,7 +64,7 @@ For the MSST routes, provision the six model definition files from upstream comm
 
 ## Register the model files
 
-[models.toml](an_separation/models.toml) records each model ID, its source URL, revision, byte size, SHA-256, licence and configuration. Place the assets you need at their registered `path` entries under `--models-dir`, preserving the relative directory names. MSST entries have an external YAML configuration with its own size and hash. The other entries identify the configuration built into their adapter and list additional files such as tokenizers under `assets`. The pinned Deux files carry individual SHA-256 revisions because the old ledger recorded URLs on `main`.
+[models.toml](an_separation/models.toml) records each model ID, its source URL, revision, byte size, SHA-256, licence and configuration. Place the assets you need at their registered `path` entries under `--models-dir`, preserving the relative directory names. MSST entries have an external YAML configuration with its own size and hash. The other entries identify the configuration built into their adapter and list additional files such as tokenizers under `assets`. The pinned Deux files carry individual SHA-256 revisions.
 
 The worker verifies the assets used by each job before loading their contents and resolves paths within the model directory. It never downloads a missing asset. PANNs CNN14 is used for source classification and verification. The selected route determines the other required models. Out-of-lexicon Japanese may additionally need Marian, LaBSE or multilingual MiniLM. A missing interpretation asset leaves affected requests held while known requests can continue.
 
@@ -103,8 +101,3 @@ Item `status` is `done` for an exported file, `none` for verified absence, `held
 Supply an absolute, **currently nonexistent** `output_dir` whose parent already exists. The worker uses a private sibling scratch directory and writes the full-length source-rate FLACs there. After checking the original input hash again, it renames the complete output directory to `output_dir` in a single operation. Item paths are relative to that directory. A cancelled or failed job before the rename leaves it absent. Cancellation after the rename returns the completed result. Cancellation checks run between provider blocks and other safe boundaries. A provider call already in progress can delay the terminal event.
 
 A renamed directory can be empty when no item produced audio. The worker reports the FLAC PCM subtype and any power-of-two gain reduction for headroom on each exported item. Input files are opened read-only.
-
-## Verification scope
-
-The tests use synthetic audio and injected provider outputs. They cover protocol round trips, isolated stderr, cancellation, failed publication preparation, held versus absent, verified removal, unchanged inputs, local model pins and MSST output layout. Real model inference, GPU execution and performance beside playback require a separate verification run.
-
