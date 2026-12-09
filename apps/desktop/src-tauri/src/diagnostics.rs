@@ -242,6 +242,7 @@ pub fn extraction(event: &str, job: Option<i64>) {
 #[serde(rename_all = "camelCase")]
 pub struct BuildInfo {
     display_name: &'static str,
+    version: &'static str,
     revision: &'static str,
     diagnostic: bool,
 }
@@ -250,6 +251,7 @@ pub struct BuildInfo {
 pub fn build_info() -> BuildInfo {
     BuildInfo {
         display_name: env!("AN_DISPLAY_NAME"),
+        version: env!("AN_VERSION"),
         revision: env!("AN_BUILD_REVISION"),
         diagnostic: LOG.get().is_some_and(|log| log.diagnostic),
     }
@@ -397,6 +399,11 @@ fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn build_info_reports_the_release_in_version() {
+        assert_eq!(build_info().version, include_str!("../../../../VERSION").trim());
+    }
 
     #[test]
     fn startup_error_creates_new_records_and_keeps_the_newest_four() {

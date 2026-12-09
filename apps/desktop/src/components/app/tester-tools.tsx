@@ -3,9 +3,11 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useEffect, useRef, useState } from 'react'
 import product from '../../../../../product.json'
+import release from '../../../../../VERSION?raw'
 
 interface BuildInfo {
   displayName: string
+  version: string
   revision: string
   diagnostic: boolean
 }
@@ -16,7 +18,7 @@ export function isReportShortcut(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' |
 }
 
 export function TesterTools() {
-  const [build, setBuild] = useState<BuildInfo>({ displayName: product.displayName, revision: 'dev', diagnostic: false })
+  const [build, setBuild] = useState<BuildInfo>({ displayName: product.displayName, version: release.trim(), revision: 'dev', diagnostic: false })
   const [note, setNote] = useState('')
   const [status, setStatus] = useState('')
   const [image, setImage] = useState<string>()
@@ -88,7 +90,7 @@ export function TesterTools() {
 
   return <>
     <details className="relative text-[11px] text-muted-foreground">
-      <summary data-testid="build-version" className="cursor-pointer list-none rounded-lg px-2 py-1">{build.displayName} {build.revision}</summary>
+      <summary data-testid="build-version" className="cursor-pointer list-none rounded-lg px-2 py-1">{build.displayName} {build.version} ({build.revision})</summary>
       <div className="absolute top-full right-0 z-30 mt-1 flex w-56 flex-col gap-1 rounded-lg border bg-popover p-2 shadow-md">
       <button type="button" data-testid="open-report" disabled={capturing || saving} onClick={() => { setStatus(''); dialog.current?.showModal() }}>
         不具合を記録

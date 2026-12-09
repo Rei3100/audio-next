@@ -4,6 +4,7 @@ import type { ImportSource, LibraryGroup, LibraryView, PlaybackState, TrackDetai
 import type { Job } from '@/lib/extraction-api'
 import type { TagSnapshot } from '@/lib/tag-edits'
 import { albums } from '@/demo/fixtures'
+import release from '../../../../VERSION?raw'
 
 const tracks: TrackRow[] = albums.flatMap((album, a) => album.titles.map((title, i) => ({
   id: a * 100 + i + 1,
@@ -54,7 +55,7 @@ export function startDemo() {
 
   // A command the demo does not answer is a defect of the demo, so it fails.
   const commands: Record<string, (args: never) => unknown> = {
-    build_info: () => ({ displayName: 'audio-next', revision: 'demo', diagnostic: false }),
+    build_info: () => ({ displayName: 'audio-next', version: release.trim(), revision: 'demo', diagnostic: false }),
     playback_state: state,
     list_tracks: (args: { offset: number; limit: number }) => page(tracks, args),
     search_tracks: (args: { query: string; offset: number; limit: number }) => page(found(args.query), args),

@@ -30,6 +30,21 @@ fn revision() -> String {
         .unwrap_or_else(|| "dev".to_owned())
 }
 
+/// The release in VERSION, the one place that names it.
+fn version() -> String {
+    println!("cargo:rerun-if-changed=../../../VERSION");
+    let version = include_str!("../../../VERSION").trim().to_owned();
+    let parts: Vec<&str> = version.split('.').collect();
+    assert!(
+        parts.len() == 3
+            && parts
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())),
+        "VERSION must hold one version such as 0.1.0, not {version:?}"
+    );
+    version
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=../../../product.json");
     println!("cargo:rerun-if-env-changed=TAURI_CONFIG");
@@ -39,7 +54,9 @@ fn main() {
         .as_str()
         .filter(|name| !name.trim().is_empty())
         .expect("product.json requires a displayName");
+    let version = version();
     println!("cargo:rustc-env=AN_BUILD_REVISION={}", revision());
+    println!("cargo:rustc-env=AN_VERSION={version}");
     println!("cargo:rustc-env=AN_DISPLAY_NAME={name}");
     let base: Value = serde_json::from_str(include_str!("tauri.conf.json"))
         .expect("tauri.conf.json must be valid JSON");
@@ -47,6 +64,7 @@ fn main() {
         .map(|value| serde_json::from_str(&value).expect("TAURI_CONFIG must be valid JSON"))
         .unwrap_or_else(|_| json!({}));
     overlay["productName"] = json!(name);
+    overlay["version"] = json!(version);
     if overlay["app"]["windows"].is_null() {
         overlay["app"]["windows"] = base["app"]["windows"].clone();
     }

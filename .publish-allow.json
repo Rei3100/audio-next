@@ -196,6 +196,7 @@
     "crates/an-tags/tests/tags.rs",
     "docs/PRODUCT.md",
     "product.json",
+    "VERSION",
     "scripts/build_worker_runtime.ps1",
     "scripts/deploy_local.ps1",
     "tests/acceptance/cdp.py",

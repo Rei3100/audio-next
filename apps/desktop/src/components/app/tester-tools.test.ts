@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { isReportShortcut, TesterTools } from '@/components/app/tester-tools'
 import product from '../../../../../product.json'
+import release from '../../../../../VERSION?raw'
 
 it('opens a report on Ctrl+Shift+B without consuming composition or other shortcuts', () => {
   const shortcut = { code: 'KeyB', ctrlKey: true, shiftKey: true, altKey: false,
@@ -17,8 +18,8 @@ it('opens a report on Ctrl+Shift+B without consuming composition or other shortc
 })
 
 
-it('renders the product name and the fallback revision before native build info arrives', () => {
+it('renders the product name, the release in VERSION and the fallback revision before native build info arrives', () => {
   const markup = renderToStaticMarkup(createElement(TesterTools))
-  expect(markup).toContain(`${product.displayName} dev</summary>`)
+  expect(markup).toContain(`${product.displayName} ${release.trim()} (dev)</summary>`)
   expect(markup).toContain('data-testid="open-report"')
 })
