@@ -4,8 +4,7 @@ Usage: python -B scripts/storage_sweep.py [--apply]
 
 Without --apply it only says what it would remove. It removes, once nothing in it was written for three days:
 - a worktree with nothing but committed work and files a tool writes again, whose commit is on main or is the head of a merged pull request;
-- a Cargo target folder that CARGO_TARGET_DIR does not name, and the temporary folders of tests, in the work root (LSS_WORK_ROOT);
-- an unpacked copy of the application made for acceptance whose models the installed application also holds.
+- a Cargo target folder that CARGO_TARGET_DIR does not name, and the temporary folders of tests, in the work root (LSS_WORK_ROOT).
 
 A folder that holds a link or a junction is kept, because removing it could reach what the link points to.
 One line per removal goes to storage-sweep.jsonl in the development state root.
@@ -27,7 +26,6 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 IDLE_DAYS = 3
-GATE_MANIFEST = Path(r"C:\ProgramData\DevEnv\gates\gates-manifest.json")
 TEST_OUTPUT = re.compile(r"pytest-.+|.+-pytest-.*[0-9a-f]{32}|an-diag-[a-z0-9_]{8}")
 # What Git ignores and a tool writes again. Anything else Git ignores may exist only there, so it keeps its worktree.
 REGENERABLE = {"__pycache__", ".pytest_cache", ".cache", "node_modules", "dist", "build", "target", "gen"}
@@ -90,26 +88,6 @@ def test_outputs(work):
                     yield child
 
 
-def bundle(folder):
-    """The bundle.json of a folder that holds one unpacked release and nothing else, or None."""
-    releases = folder / "releases"
-    if not releases.is_dir() or [child.name for child in folder.iterdir()] != ["releases"]:
-        return None
-    names = list(releases.iterdir())
-    if len(names) != 1 or not re.fullmatch(r"[0-9a-f]{64}", names[0].name):
-        return None
-    manifest = names[0] / "bundle.json"
-    return json.loads(manifest.read_text(encoding="utf-8-sig")) if manifest.is_file() else None
-
-
-def acceptance_copies(work, deploy_root):
-    current = (deploy_root / "current.txt").read_text(encoding="utf-8-sig").strip()
-    installed = json.loads((deploy_root / "releases" / current / "bundle.json").read_text(encoding="utf-8-sig"))
-    for folder in (work / "env-build").iterdir():
-        held = bundle(folder) if folder.is_dir() and not linked(os.lstat(folder)) else None
-        if held and held["models"].items() <= installed["models"].items():
-            yield folder
-
 
 def remove(path):
     def writable(function, name, _):
@@ -119,11 +97,10 @@ def remove(path):
     shutil.rmtree(path, onerror=writable)
 
 
-def sweep(work, deploy_root, repo, *, apply, now=None):
+def sweep(work, repo, *, apply, now=None):
     """Yield one row per folder that may be removed."""
     now = time.time() if now is None else now
-    found = [("worktree", lambda: merged_worktrees(repo)), ("test output", lambda: test_outputs(work)),
-             ("acceptance copy", lambda: acceptance_copies(work, deploy_root))]
+    found = [("worktree", lambda: merged_worktrees(repo)), ("test output", lambda: test_outputs(work))]
     for kind, paths in found:
         try:
             candidates = list(paths())
@@ -156,10 +133,9 @@ def main(argv=None):
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     work, state = Path(os.environ["LSS_WORK_ROOT"]), Path(os.environ["LSS_DEV_STATE"])
-    deploy_root = Path(json.loads(GATE_MANIFEST.read_text(encoding="utf-8-sig"))["deploy_root"])
     failed = False
     with (state / "storage-sweep.jsonl").open("a", encoding="utf-8") as log:
-        for row in sweep(work, deploy_root, ROOT, apply=args.apply):
+        for row in sweep(work, ROOT, apply=args.apply):
             failed |= row["status"] == "error"
             line = json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="seconds")} | row)
             if args.apply and row["status"] != "kept":

@@ -20,19 +20,17 @@ def write(path, text="x"):
 def roots(tmp_path, monkeypatch):
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     monkeypatch.setattr(storage_sweep, "merged_worktrees", lambda repo: [])
-    work, deploy = tmp_path / "work", tmp_path / "deploy"
+    work = tmp_path / "work"
     (work / "env-build").mkdir(parents=True)
-    write(deploy / "current.txt", "a" * 64)
-    write(deploy / "releases" / ("a" * 64) / "bundle.json", json.dumps({"models": {"m": "1"}}))
-    return work, deploy
+    return work
 
 
 def sweep(roots, now=LATER):
-    return {row.get("path"): row["status"] for row in storage_sweep.sweep(*roots, None, apply=True, now=now)}
+    return {row.get("path"): row["status"] for row in storage_sweep.sweep(roots, None, apply=True, now=now)}
 
 
 def test_only_old_regenerable_folders_go(roots, monkeypatch):
-    work, _ = roots
+    work = roots
     for name in ("pytest-old/a", "old-target/CACHEDIR.TAG", "used-target/CACHEDIR.TAG", "notes/a"):
         write(work / name)
     monkeypatch.setenv("CARGO_TARGET_DIR", str(work / "used-target"))
@@ -41,19 +39,10 @@ def test_only_old_regenerable_folders_go(roots, monkeypatch):
     assert {child.name for child in work.iterdir()} == {"env-build", "notes", "used-target"}
 
 
-def test_an_acceptance_copy_goes_only_when_its_models_are_installed(roots):
-    work, deploy = roots
-    for name, models in (("copy", {"m": "1"}), ("other-weights", {"m": "2"})):
-        write(work / "env-build" / name / "releases" / ("b" * 64) / "bundle.json", json.dumps({"models": models}))
-    write(work / "env-build" / "with-notes" / "releases" / ("b" * 64) / "bundle.json", json.dumps({"models": {}}))
-    write(work / "env-build" / "with-notes" / "notes.md")
-    sweep(roots)
-    assert {child.name for child in (work / "env-build").iterdir()} == {"other-weights", "with-notes"}
-
 
 @pytest.mark.skipif(os.name != "nt", reason="junctions are a Windows feature")
 def test_a_folder_with_a_junction_stays_and_so_does_its_target(roots, tmp_path):
-    work, _ = roots
+    work = roots
     write(tmp_path / "precious" / "a")
     (work / "pytest-old").mkdir()
     subprocess.run(["cmd", "/c", "mklink", "/J", str(work / "pytest-old" / "link"), str(tmp_path / "precious")],

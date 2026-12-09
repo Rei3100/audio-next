@@ -33,7 +33,6 @@ class Report:
         self.stages = {}
         self.exe_sha256 = exe_sha256
         self.complete = False
-        self.bundle_id = None
 
     @contextmanager
     def stage(self, name, pass_reason):
@@ -55,7 +54,7 @@ class Report:
 
     def write(self, path):
         path.write_text(json.dumps({"exitCode": self.exit_code(), "stages": self.stages,
-                                    "exe_sha256": self.exe_sha256, "bundle_id": self.bundle_id,
+                                    "exe_sha256": self.exe_sha256,
                                     "complete": self.complete},
                                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -523,9 +522,9 @@ def worker_environment(worker_python, models_dir):
 def require_extraction_configuration(worker, executable, deployed_worker, details):
     details["workerMode"] = "deployed" if deployed_worker else "explicit"
     if deployed_worker:
-        # Match worker_paths: the executable is directly inside releases/<version>.
-        if executable.parent.parent.name != "releases":
-            raise Unverified("Deployed worker requires --exe inside releases/<version>")
+        # Match worker_paths: the installed worker and models sit beside the executable.
+        if not (executable.parent / "worker" / "python.exe").is_file() or not (executable.parent / "models").is_dir():
+            raise Unverified("Installed worker requires worker\python.exe and models\ beside --exe")
         return
     if not all(worker.get(name) for name in ("AN_WORKER_PYTHON", "AN_MODELS_DIR")):
         raise Unverified("Extraction requires both --worker-python and --models-dir (or their environment variables)")
@@ -656,26 +655,6 @@ def executable_sha256(executable):
         return None
 
 
-def deployed_bundle_identity(executable):
-    release = executable.parent
-    marker = release / "bundle.json"
-    if not marker.exists():
-        return None
-    sys.path.insert(0, str(ROOT / "gates"))
-    try:
-        import deploy_gated as gate
-    finally:
-        sys.path.pop(0)
-    bundle = gate.load(gate.file_at(gate.root_path(release), marker.name))
-    identity = gate.bundle_id(bundle)
-    # Verify with the layout the bundle was frozen with, read from its source commit, not this checkout's file.
-    gate.check_layout_blob(bundle, gate.source_layout_blob(ROOT, bundle["source_commit"]))
-    layout = gate.layout_at(ROOT, bundle["deploy_layout_blob"])
-    if executable.name != layout["executable"] or release.name != identity or release.parent.name != "releases":
-        raise ValueError("Acceptance bundle must use the deployed directory layout")
-    gate.verify_release(release.parent.parent, identity, layout=layout)
-    return identity
-
 
 def run(executable, evidence, worker_python=None, models_dir=None, real_input=None, *, deployed_worker=False):
     from hidden_desktop import ELEVATED_REFUSAL, HiddenDesktop, elevated
@@ -686,8 +665,6 @@ def run(executable, evidence, worker_python=None, models_dir=None, real_input=No
     from cdp import connect, free_port, wait_for
 
     report = Report(executable_sha256(executable))
-    if deployed_worker:
-        report.bundle_id = deployed_bundle_identity(executable)
     page = process = temporary = music = archive = None
     originals = None
     muted = False
@@ -768,12 +745,6 @@ def run(executable, evidence, worker_python=None, models_dir=None, real_input=No
             require(build["displayName"] == product["displayName"], "The product name differs")
             require(7 <= len(revision) <= 40 and all(c in "0123456789abcdef" for c in revision),
                     "The packaged version is not a short commit")
-            if report.bundle_id is not None:
-                marker = json.loads((executable.parent / "bundle.json").read_text(encoding="utf-8"))
-                require(marker["source_commit"].startswith(revision),
-                        "The packaged revision differs from the frozen source commit")
-            elif deployed_worker:
-                require(executable.parent.name == revision, "The packaged revision differs from the deployment folder")
             label = f"{build['displayName']} {revision}"
             wait_for(lambda: page.eval("document.querySelector('[data-testid=build-version]')?.textContent") == label,
                      "The build label never displayed the packaged version")
@@ -922,11 +893,6 @@ def run(executable, evidence, worker_python=None, models_dir=None, real_input=No
             report.complete = False
             with report.stage("exe_identity", ""):
                 raise AssertionError("Could not verify the same EXE before and after acceptance")
-        if report.bundle_id is not None:
-            with report.stage("bundle_identity", "Same release bundle before and after acceptance"):
-                require(deployed_bundle_identity(executable) == report.bundle_id,
-                        "Could not verify the same release bundle before and after acceptance")
-            report.complete &= report.stages["bundle_identity"]["status"] == "PASS"
         report.write(evidence / "result.json")
     return report.exit_code()
 
