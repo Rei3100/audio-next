@@ -39,7 +39,7 @@ def publication(tmp_path, monkeypatch):
     monkeypatch.setattr(gh.guard, "scan", lambda *a, **k: {"result": "PASS"})
     monkeypatch.setattr(gh.guard, "published_main", lambda *a: None)
     calls = []
-    replies = {"branch": "codex/test", "run_head": HEAD, "pr_branch": "codex/test",
+    replies = {"branch": "codex/test", "pr_branch": "codex/test",
                "cross_repository": False, "origin": "https://github.com/example-owner/LSS.git\n",
                "push_urls": "https://github.com/example-owner/LSS.git\n",
                "issue_url": "https://github.com/example-owner/LSS/issues/7",
@@ -57,23 +57,16 @@ def publication(tmp_path, monkeypatch):
                 return SimpleNamespace(stdout=replies["branch"])
             if parts in (["rev-parse", "HEAD"], ["rev-list", HEAD], ["--no-replace-objects", "rev-list", HEAD]):
                 return SimpleNamespace(stdout=HEAD)
-        if argv[:3] == ["gh", "run", "view"]:
-            return SimpleNamespace(stdout=json.dumps({"headSha": replies["run_head"],
-                                                      "headBranch": "codex/test", "event": "pull_request"}))
         if argv[:3] == ["gh", "pr", "view"]:
             info = {"headRefOid": HEAD, "headRefName": replies["pr_branch"],
                     "isCrossRepository": replies["cross_repository"]}
             return SimpleNamespace(stdout=json.dumps({key: info[key] for key in argv[-1].split(",")}))
         if argv[:3] == ["gh", "issue", "view"]:
             return SimpleNamespace(stdout=json.dumps({"url": replies["issue_url"]}))
-        if argv[:3] == ["gh", "api", "graphql"] and any(x.startswith("query=query") for x in argv):
-            return SimpleNamespace(stdout=json.dumps({"data": {"node": {"pullRequest": {
-                "headRefOid": HEAD, "headRefName": "codex/test",
-                "repository": {"nameWithOwner": "example-owner/LSS"}}}}}))
         if (argv[:3] in (["gh", "issue", "create"], ["gh", "issue", "comment"],
                          ["gh", "issue", "edit"], ["gh", "issue", "close"],
                          ["gh", "pr", "create"], ["gh", "pr", "comment"],
-                         ["gh", "pr", "ready"], ["gh", "pr", "close"])
+                         ["gh", "pr", "close"])
                 or argv[:4] == ["gh", "api", "--method", "DELETE"]):
             if argv[:3] == replies.get("fail_command"):
                 raise subprocess.CalledProcessError(1, argv)
@@ -324,51 +317,6 @@ def test_every_push_url_must_be_fixed_repository(publication, urls):
     assert not any("push" in argv for argv, _ in calls)
 
 
-@pytest.mark.parametrize("field,value", [("review_head_sha", "b" * 40), ("base_sha", "bad"),
-    ("diff_digest", "bad"), ("engine", "human"), ("complete", False), ("summary", " "),
-    ("findings_p0p1", -1), ("findings_p0p1", True), ("findings_p0p1", "0"),
-    ("findings_p0p1", 0.0), ("findings_p0p1", None),
-    ("unresolved_p0p1", False), ("unresolved_p0p1", "0"),
-    ("unresolved_p0p1", 0.0), ("unresolved_p0p1", None)])
-def test_review_record_rejects_malformed_or_stale(field, value):
-    record = {"base_sha": "b" * 40, "review_head_sha": HEAD, "diff_digest": "d" * 64,
-              "engine": "claude", "complete": True, "summary": "Independent review",
-              "findings_p0p1": 0, "unresolved_p0p1": 0}
-    record[field] = value
-    with pytest.raises(ValueError):
-        gh.format_review_record(record, HEAD)
-
-
-@pytest.mark.parametrize("engine", ["claude", "codex"])
-def test_review_record_posts_formatter_output(publication, tmp_path, capsys, engine):
-    runner, _, _ = publication
-    record = {"base_sha": "b" * 40, "review_head_sha": HEAD, "diff_digest": "d" * 64,
-              "engine": engine, "complete": True, "summary": "Independent review",
-              "findings_p0p1": 2, "unresolved_p0p1": 0}
-    path = tmp_path / "record.json"
-    path.write_text(json.dumps(record))
-    assert gh.main(["--dry-run", "review-record", "--pr", "1", "--reason-file", str(path)], runner=runner) == 0
-    assert json.loads(capsys.readouterr().out)["stdin"] == gh.format_review_record(record, HEAD)
-
-
-@pytest.mark.parametrize("field", ["findings_p0p1", "unresolved_p0p1"])
-def test_review_record_requires_finding_counts(field):
-    record = {"base_sha": "b" * 40, "review_head_sha": HEAD, "diff_digest": "d" * 64,
-              "engine": "codex", "complete": True, "summary": "Independent review",
-              "findings_p0p1": 0, "unresolved_p0p1": 0}
-    del record[field]
-    with pytest.raises(ValueError):
-        gh.format_review_record(record, HEAD)
-
-
-def test_review_record_transports_unresolved_findings():
-    record = {"base_sha": "b" * 40, "review_head_sha": HEAD, "diff_digest": "d" * 64,
-              "engine": "codex", "complete": True, "summary": "One finding remains",
-              "findings_p0p1": 2, "unresolved_p0p1": 1}
-    block = gh.format_review_record(record, HEAD)
-    assert json.loads(block.splitlines()[1]) == record
-
-
 @pytest.mark.parametrize("new, old", [(True, False), (False, True), (True, True)])
 def test_default_denylist_uses_private_root_and_missing_stays_closed(tmp_path, monkeypatch, new, old):
     import runpy
@@ -455,160 +403,16 @@ def test_commit_guard_blocks_before_push(publication, monkeypatch):
     assert not any("push" in argv for argv, _ in calls)
 
 
-def test_rerun_requires_current_head(publication, capsys):
-    runner, _, replies = publication
-    assert gh.main(["--dry-run", "ci-rerun", "--run-id", "12"], runner=runner) == 0
-    assert json.loads(capsys.readouterr().out)["argv"] == ["gh", "run", "rerun", "12", "--repo", "example-owner/LSS"]
-    replies["run_head"] = "b" * 40
-    assert gh.main(["--dry-run", "ci-rerun", "--run-id", "12"], runner=runner) == 1
-
-
-def thread_page(nodes, cursor=None, branch="codex/test"):
-    return {"data": {"repository": {"pullRequest": {
-        "headRefOid": HEAD, "headRefName": branch, "isCrossRepository": False,
-        "reviewThreads": {"nodes": nodes, "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}}}}
-
-
-def thread(name, body, more=False):
-    return {"id": name, "isResolved": False, "isOutdated": True, "path": "x.py", "line": 3,
-            "comments": {"nodes": [{"author": {"login": "bot"}, "body": body}], "pageInfo": {"hasNextPage": more}}}
-
-
-def listing_runner(runner, calls, pages):
-    def listing(argv, *, cwd, input=None):
-        if argv[:3] == ["gh", "api", "graphql"] and any("reviewThreads" in x for x in argv):
-            calls.append((argv, input))
-            count = sum(1 for c in calls if c[0][:3] == ["gh", "api", "graphql"])
-            return SimpleNamespace(stdout=json.dumps(pages[count - 1]))
-        return runner(argv, cwd=cwd, input=input)
-    return listing
-
-
-def test_thread_list_reads_only_the_assigned_branch_threads(publication, capsys):
-    runner, calls, replies = publication
-    pages = [thread_page([thread("PRRT_a", "P1 do something")], "c1"),
-             thread_page([thread("PRRT_b", "x" * 4001, more=True)])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 0
-    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [row["thread"] for row in rows] == ["PRRT_a", "PRRT_b"]
-    assert rows[0]["comments"] == [{"author": "bot", "body": "P1 do something", "truncated": False}]
-    assert rows[1]["comments"][0]["truncated"] and rows[1]["more_comments"]
-    graphql = [c[0] for c in calls if c[0][:3] == ["gh", "api", "graphql"]]
-    assert all(argv[3:5] == ["--hostname", "github.com"] for argv in graphql)
-    assert "cursor=c1" in graphql[1]
-    assert not any("mutation" in " ".join(argv) for argv, _ in calls)
-
-
 PRIVATE = "synthetic-" + "private-phrase"
-
-
-@pytest.mark.parametrize("body", [
-    PRIVATE,
-    "x" * 3990 + PRIVATE,                       # passes only if the check reads past the printed 4,000
-    "x" * 3995 + PRIVATE,                       # straddles the cut
-    "see \\u0073ynthetic-private-phrase",      # a written escape that resolves to the literal
-])
-def test_thread_list_withholds_only_the_text_that_fails_the_checks(publication, capsys, body):
-    runner, calls, _ = publication
-    pages = [thread_page([thread("PRRT_a", "fine"), thread("PRRT_b", body)])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 0
-    captured = capsys.readouterr()
-    assert "private-phrase" not in captured.out + captured.err
-    rows = [json.loads(line) for line in captured.out.splitlines()]
-    assert [row["thread"] for row in rows] == ["PRRT_a", "PRRT_b"]
-    assert rows[0]["comments"][0]["body"] == "fine"
-    assert rows[1]["comments"][0] == {"author": "bot", "body": None, "body_withheld": True}
-    assert rows[1]["path"] == "x.py" and rows[1]["line"] == 3
-
-
-def test_thread_list_withholds_a_failing_path_and_author(publication, capsys):
-    runner, calls, _ = publication
-    node = thread("PRRT_a", "fine")
-    node["path"] = PRIVATE + ".py"
-    node["comments"]["nodes"][0]["author"] = {"login": PRIVATE}
-    pages = [thread_page([node])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 0
-    captured = capsys.readouterr()
-    assert "private-phrase" not in captured.out + captured.err
-    row = json.loads(captured.out)
-    assert row["path"] is None and row["path_withheld"]
-    assert row["comments"][0] == {"author": None, "author_withheld": True, "body": "fine", "truncated": False}
-
-
-@pytest.mark.parametrize("field", ["thread", "more_comments", "isResolved", "isOutdated", "line"])
-def test_thread_list_prints_nothing_when_structure_is_unexpected(publication, capsys, field):
-    runner, calls, _ = publication
-    node = thread("PRRT_a", "fine")
-    if field == "thread":
-        node["id"] = PRIVATE
-    elif field == "more_comments":
-        node["comments"]["pageInfo"]["hasNextPage"] = PRIVATE
-    else:
-        node[field] = PRIVATE
-    pages = [thread_page([node])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) != 0
-    captured = capsys.readouterr()
-    assert captured.out == "" and "private-phrase" not in captured.err
 
 
 def test_rejected_numbers_are_not_echoed(publication, capsys):
     runner, _, _ = publication
-    for argv in (["thread-list", "--pr", PRIVATE], ["thread-list", "--pr=" + PRIVATE]):
+    for argv in (["pr-comment", "--pr", PRIVATE], ["pr-comment", "--pr=" + PRIVATE]):
         with pytest.raises(SystemExit):
             gh.main(argv, runner=runner)
         captured = capsys.readouterr()
         assert "private-phrase" not in captured.out + captured.err
-
-
-def test_thread_list_prints_no_backslash_so_nothing_decodes_further(publication, capsys):
-    runner, calls, _ = publication
-    body = "regex a\\s+b and \\x5cu0073 and \\\\n"
-    pages = [thread_page([thread("PRRT_a", body)])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 0
-    out = capsys.readouterr().out
-    printed = json.loads(out)["comments"][0]["body"]
-    assert out.isascii()
-    assert "\\" not in printed and printed == body.replace("\\", "\u2216")
-    # A backslash inside a private literal prints as U+2216 and no longer forms it.
-    pages = [thread_page([thread("PRRT_b", "see synthetic\\-private-phrase")])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, [], pages)) == 0
-    printed = json.loads(capsys.readouterr().out)["comments"][0]["body"]
-    assert printed == "see synthetic\u2216-private-phrase"
-
-
-def test_thread_list_keeps_other_threads_when_one_value_is_withheld(publication, capsys):
-    runner, calls, _ = publication
-    pages = [thread_page([thread("PRRT_a", "Cook" + "ie: ok"), thread("PRRT_b", "fine")])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 0
-    rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [row["thread"] for row in rows] == ["PRRT_a", "PRRT_b"]
-    assert rows[1]["comments"][0]["body"] == "fine"
-
-
-@pytest.mark.parametrize("case", ["other_branch", "page_branch", "repeated_cursor"])
-def test_thread_list_prints_nothing_unless_complete_and_clean(publication, capsys, case):
-    runner, calls, replies = publication
-    pages = [thread_page([thread("PRRT_a", "fine")], "c1"), thread_page([thread("PRRT_b", "fine")])]
-    if case == "other_branch":
-        replies["pr_branch"] = "codex/other"
-    elif case == "page_branch":
-        pages[1] = thread_page([thread("PRRT_b", "fine")], branch="codex/other")
-    else:
-        pages = [thread_page([], "c1"), thread_page([], "c1"), thread_page([])]
-    assert gh.main(["thread-list", "--pr", "48"], runner=listing_runner(runner, calls, pages)) == 1
-    captured = capsys.readouterr()
-    assert captured.out == "" and "BLOCK" in captured.err
-
-
-def test_resolve_records_reason_before_resolution(publication, tmp_path, capsys):
-    runner, _, _ = publication
-    reason = tmp_path / "reason.txt"
-    reason.write_text("Addressed by current implementation", encoding="utf-8")
-    assert gh.main(["--dry-run", "thread-resolve", "--thread", "PRRT_test", "--reason-file", str(reason)], runner=runner) == 0
-    plans = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert len(plans) == 2
-    assert "addPullRequestReviewThreadReply" in json.loads(plans[0]["stdin"])["query"]
-    assert "resolveReviewThread" in plans[1]["argv"][4]
 
 
 @pytest.mark.parametrize("arguments,expected", [
@@ -624,13 +428,9 @@ def test_resolve_records_reason_before_resolution(publication, tmp_path, capsys)
       "--add-label", "agent:codex", "--remove-label", "held", "--remove-label", "old"]),
     (["pr-comment", "--pr", "8", "--body-file", "BODY"],
      ["gh", "pr", "comment", "8", "--repo", "example-owner/LSS", "--body-file", "-"]),
-    (["pr-create", "--title", "Interrupted work", "--body-file", "BODY", "--draft"],
+    (["pr-create", "--title", "New work", "--body-file", "BODY"],
      ["gh", "pr", "create", "--repo", "example-owner/LSS", "--base", "main", "--head",
-      "codex/test", "--title", "Interrupted work", "--body-file", "-", "--draft"]),
-    (["pr-ready", "--pr", "8"],
-     ["gh", "pr", "ready", "8", "--repo", "example-owner/LSS"]),
-    (["pr-draft", "--pr", "8"],
-     ["gh", "pr", "ready", "8", "--repo", "example-owner/LSS", "--undo"]),
+      "codex/test", "--title", "New work", "--body-file", "-"]),
     (["comment-delete", "--comment-id", "123"],
      ["gh", "api", "--method", "DELETE", "repos/example-owner/LSS/issues/comments/123"]),
 ])
@@ -683,9 +483,8 @@ def test_unbound_operations_work_without_agent_checkout(publication, tmp_path, m
     assert not any("symbolic-ref" in argv or "rev-parse" in argv for argv, _ in calls)
 
 
-@pytest.mark.parametrize("operation", ["pr-ready", "pr-draft", "pr-close"])
 @pytest.mark.parametrize("mismatch", ["remote_branch", "fork", "checkout", "missing_assignment"])
-def test_pr_state_requires_assigned_branch(publication, tmp_path, monkeypatch, operation, mismatch):
+def test_closing_a_pr_requires_the_assigned_branch(publication, tmp_path, monkeypatch, mismatch):
     runner, calls, replies = publication
     if mismatch == "remote_branch":
         replies["pr_branch"] = "codex/other"
@@ -697,12 +496,8 @@ def test_pr_state_requires_assigned_branch(publication, tmp_path, monkeypatch, o
         monkeypatch.delenv("LSS_AGENT_BRANCH")
     path = tmp_path / "reason.txt"
     path.write_text("Reviewed reason", encoding="utf-8")
-    args = [operation, "--pr", "8"]
-    if operation == "pr-close":
-        args += ["--reason-file", str(path)]
-    assert gh.main(args, runner=runner) == 1
-    assert not any(argv[:3] in (["gh", "pr", "ready"], ["gh", "pr", "comment"],
-                               ["gh", "pr", "close"]) for argv, _ in calls)
+    assert gh.main(["pr-close", "--pr", "8", "--reason-file", str(path)], runner=runner) == 1
+    assert not any(argv[:3] in (["gh", "pr", "comment"], ["gh", "pr", "close"]) for argv, _ in calls)
 
 
 @pytest.mark.parametrize("operation", ["issue-create", "issue-comment", "issue-close", "pr-comment", "pr-close"])
@@ -785,7 +580,7 @@ def test_new_operations_refuse_unlisted_options(publication, arguments):
 
 @pytest.mark.parametrize("operation,selector", [
     ("issue-comment", "--issue"), ("issue-close", "--issue"), ("issue-edit", "--issue"),
-    ("pr-comment", "--pr"), ("pr-ready", "--pr"), ("pr-draft", "--pr"), ("pr-close", "--pr"),
+    ("pr-comment", "--pr"), ("pr-close", "--pr"),
     ("comment-delete", "--comment-id"),
 ])
 @pytest.mark.parametrize("value", ["abc", "0", "-1", "+1", "1.0", "1/2", "https://github.com/other/repo/issues/1", "\u0661"])
@@ -850,7 +645,7 @@ def test_titles_and_valid_labels_receive_public_inspection(publication, tmp_path
 
 
 @pytest.mark.parametrize("operation", ["issue-create", "issue-comment", "issue-close", "issue-edit",
-                                       "pr-comment", "pr-ready", "pr-draft", "pr-close", "comment-delete"])
+                                       "pr-comment", "pr-close", "comment-delete"])
 @pytest.mark.parametrize("field", ["origin", "push_urls"])
 def test_new_operations_refuse_wrong_repository(publication, operation, field):
     runner, calls, replies = publication
@@ -1070,7 +865,7 @@ def test_a_failed_tree_kill_still_ends_the_command_and_reports_the_timeout(tmp_p
 
 
 @pytest.mark.parametrize("published, expected", [("c" * 40, [HEAD, "b" * 40]), (None, [HEAD, "b" * 40, "c" * 40])])
-def test_lss_gh_scans_only_commits_the_destinations_main_lacks(publication, monkeypatch, published, expected):
+def test_the_gate_scans_only_commits_the_destinations_main_lacks(publication, monkeypatch, published, expected):
     runner, calls, _ = publication
     monkeypatch.setattr(gh.guard, "published_main", lambda repo, remote, url: published if remote == "origin" else None)
     scanned = []
@@ -1087,7 +882,7 @@ def test_lss_gh_scans_only_commits_the_destinations_main_lacks(publication, monk
     assert scanned == expected
 
 
-def test_lss_gh_scans_the_tip_even_when_main_already_holds_it(publication, monkeypatch):
+def test_the_gate_scans_the_tip_even_when_main_already_holds_it(publication, monkeypatch):
     runner, calls, _ = publication
     monkeypatch.setattr(gh.guard, "published_main", lambda *a: HEAD)
     scanned = []

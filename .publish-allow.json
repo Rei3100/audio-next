@@ -123,7 +123,6 @@
     "gates/gated_gh.py",
     "gates/gated-gh.cmd",
     "gates/surface_scan.py",
-    "gates/lss-gh.cmd",
     "gates/deploy_gated.py",
     "gates/deploy-gated.cmd",
     "gates/install_gates.ps1",
