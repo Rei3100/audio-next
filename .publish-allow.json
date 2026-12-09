@@ -95,6 +95,7 @@
   "max_blob_bytes": 8388608,
   "reviewed_code_paths": [
     ".github/workflows/ci.yml",
+    ".github/workflows/codeql.yml",
     "scripts/ci.py",
     ".githooks/pre-commit",
     ".githooks/pre-push",

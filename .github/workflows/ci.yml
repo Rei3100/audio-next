@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  # The dependency audit depends on advisories published after a commit, so it also runs on its own.
+  schedule:
+    - cron: '0 21 * * 1'
 
 permissions:
   contents: read
@@ -18,6 +21,7 @@ concurrency:
 jobs:
   # Which parts the change touches. A job whose part is untouched is skipped, which result accepts.
   changes:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     outputs:
       desktop: ${{ steps.filter.outputs.desktop }}
@@ -43,6 +47,7 @@ jobs:
   # The checks run from the base of the pull request, so a pull request cannot loosen the check it is under. The list
   # of private words stays on the owner's machine, where the same checks run before anything is sent.
   public-guard:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     env:
       LSS_CI_REPO: ${{ github.workspace }}
@@ -126,9 +131,9 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   # The one check main requires. It passes only when every job succeeded or was skipped by its own if:.
-  # changes and public-guard have none, so they must succeed.
+  # changes and public-guard run on every event that reaches this job, so they must succeed.
   result:
-    if: always()
+    if: always() && github.event_name != 'schedule'
     needs: [changes, public-guard, test-gates, test-worker, test-desktop]
     runs-on: ubuntu-latest
     steps:
@@ -138,3 +143,18 @@ jobs:
           jq -c 'map_values(.result)' <<< "$NEEDS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")
                  and .changes.result == "success" and ."public-guard".result == "success"' <<< "$NEEDS"
+
+  # Without node_modules, npm audit checks the tree in the lock file.
+  audit:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev
+        working-directory: apps/desktop
