@@ -106,6 +106,8 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 - Say only what the code cannot: a quirk and the failure it causes, a measured value with its condition and date, a
   constraint, or why the simpler approach was rejected.
 - Do not restate names, narrate steps, or mention history, TODOs, docs, tickets or conversations.
+- Put doc comments on public declarations and on non-obvious ones, without parameter or return tags.
+- A tool starts with a comment that says what it does and its usage.
 - Inside a function, a comment goes on its own line above the code. No trailing comments and no banner comments.
 
 ## Tests
@@ -114,6 +116,8 @@ Keep these boundaries explicit: code does not reach past its module for an opera
 - A failing test points to a defect. A test does not fail on a deliberate change of wording, a name or a configured
   value, and does not only assert that something exists or is gone.
 - Tests protect current behavior or a safety boundary, not the shape of removed code.
+- A model brought into the worker is checked against its official implementation stage by stage, in the order data
+  flows, so that the first stage that departs is the one reported.
 - Test names are English.
 
 ## Text
@@ -142,7 +146,7 @@ Before committing, run what the change touches.
 |---|---|
 | `apps/desktop/src/` | `npm run lint`, `npm run build` and `npm test` in `apps/desktop` |
 | what is seen | also `node scripts/shot.mjs <folder> shot:<name>` in `apps/desktop`, and a look at the pictures |
-| `crates/`, `apps/desktop/src-tauri/` | `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings` |
+| `crates/`, `apps/desktop/src-tauri/` | `cargo test --workspace --locked`; CI adds clippy, where a warning fails |
 | `workers/separation/` | `python -m pytest -q` in that folder |
 | `gates/`, `scripts/` | `python -B -m pytest -q tests/gates`, and the script's own test in `tests/` |
 

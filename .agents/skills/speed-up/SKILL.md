@@ -29,9 +29,10 @@ memory and VRAM as well, and the load on the rest of the PC. Add timers on an ex
 
 ## 4. Check the output
 
-- Output that should not change is compared bit for bit.
+- Output that should not change is compared bit for bit, on each device the change runs on.
 - Output that changes by rounding passes every check it touches within its bound. A bound is loosened only with the
   evidence for it.
+- Gains and defects differ by device. Where a change gains on one and loses on another, choose when the model loads.
 
 ## 5. Decide
 
