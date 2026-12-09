@@ -175,6 +175,9 @@ Before committing, run what the change touches.
 
 - The owner has delegated installing on this machine (`install-windows-app` skill). Publishing a release is the
   owner's decision.
+- `VERSION` names the release: the build reads it into the executable and the label beside the product name. A pull
+  request of its own, titled `Raise the version to <version>`, raises it: the middle number for a release that adds or
+  changes a feature, the last for one that only fixes defects. Going to 1.0 is the owner's decision.
 - When a change alters what a user does or sees, the same pull request updates the pages that describe it (`docs`
   skill). No test checks the documentation against the code.
 

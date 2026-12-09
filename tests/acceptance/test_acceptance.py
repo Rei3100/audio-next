@@ -13,6 +13,8 @@ from fixtures import ALBUM, ALBUM_POSITIONS, ARTIST, CHANNELS, SECONDS, TRACKS, 
 import run_acceptance as acceptance
 from run_acceptance import ROOT, Report, Unverified, evidence_directory, parse_args, run, worker_environment
 
+RELEASE = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+
 
 @pytest.fixture(autouse=True)
 def standard_user_session(monkeypatch):
@@ -172,10 +174,10 @@ def test_restart_reuses_worker_mode_and_state_until_final_cleanup(tmp_path, monk
     rows = [{"id": index, "title": title} for index, (_, title, _) in enumerate(TRACKS, 1)]
     normal, first, restarted = Mock(), Mock(), Mock()
     normal.invoke.side_effect = lambda command, **kwargs: {
-        "build_info": {"displayName": "audio-next", "revision": "abcd123", "diagnostic": False},
+        "build_info": {"displayName": "audio-next", "version": RELEASE, "revision": "abcd123", "diagnostic": False},
     }[command]
     normal.eval.side_effect = lambda expression: (
-        "Start the app in diagnostic mode" if "open_devtools" in expression else "audio-next abcd123"
+        "Start the app in diagnostic mode" if "open_devtools" in expression else f"audio-next {RELEASE} (abcd123)"
     )
     first.invoke.side_effect = lambda command, **kwargs: {
         "list_tracks": {"rows": rows}, "set_volume": None, "playback_state": {"volume": 0},

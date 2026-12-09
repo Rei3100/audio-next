@@ -10,6 +10,6 @@ export default defineConfig({
   // The content security policy loads fonts and images as files, not as data.
   build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 1500 },
   server: {
-    fs: { allow: ['.', '../../product.json'] },
+    fs: { allow: ['.', '../../product.json', '../../VERSION'] },
   },
 })

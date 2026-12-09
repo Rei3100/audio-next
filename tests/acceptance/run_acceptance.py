@@ -737,15 +737,17 @@ def run(executable, evidence, worker_python=None, models_dir=None, real_input=No
             launch(root)
             wait_for(lambda: library_count(page) == 0, "Empty library did not render")
             details["libraryReadySeconds"] = round(time.monotonic() - started, 3)
-        with report.stage("build_version", "Displayed the product name and build revision") as details:
+        with report.stage("build_version", "Displayed the product name, the release and the build revision") as details:
             connected()
             build = page.invoke("build_info")
             product = json.loads((ROOT / "product.json").read_text(encoding="utf-8"))
             revision = build["revision"]
             require(build["displayName"] == product["displayName"], "The product name differs")
+            require(build["version"] == (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
+                    "The packaged release differs from VERSION")
             require(7 <= len(revision) <= 40 and all(c in "0123456789abcdef" for c in revision),
                     "The packaged version is not a short commit")
-            label = f"{build['displayName']} {revision}"
+            label = f"{build['displayName']} {build['version']} ({revision})"
             wait_for(lambda: page.eval("document.querySelector('[data-testid=build-version]')?.textContent") == label,
                      "The build label never displayed the packaged version")
             details["revision"] = revision
