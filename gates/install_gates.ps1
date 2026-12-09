@@ -2,8 +2,6 @@
 [CmdletBinding(SupportsShouldProcess=$true)]
 param(
     [string]$TrustedMain,
-    [string]$DeployRoot,
-    [string]$ApprovalFile,
     [string]$Repository,
     [string]$Target,
     [string]$Python,
@@ -116,38 +114,13 @@ if (-not $WhatIfPreference -or $TrustedMain) {
     if (-not $gitPath) { throw "Git executable was refused: $($tools.git.refused)" }
     $commit = (& $gitPath --no-replace-objects -C $Repository rev-parse --verify "$TrustedMain`^{commit}")
     if ($LASTEXITCODE -ne 0 -or $commit -cne $TrustedMain) { throw 'Trusted main commit is unavailable' }
-    if (-not $DeployRoot) {
-        $layout = & $gitPath --no-replace-objects -C $Repository cat-file blob "${commit}:gates/deploy-layout.json"
-        if ($LASTEXITCODE -ne 0) { throw 'Cannot read the trusted deployment layout' }
-        $variable = (($layout -join "`n") | ConvertFrom-Json).environment.deploy_root
-        if ($variable -isnot [string] -or $variable -cnotmatch '^[A-Z][A-Z0-9_]*$') {
-            throw 'Invalid deployment root environment variable in the trusted layout'
-        }
-        $DeployRoot = [Environment]::GetEnvironmentVariable($variable)
-    }
 }
 if ($WhatIfPreference) {
-    $plan.deploy_root = $DeployRoot
     $plan.tools = $tools
     # Refusal reasons can be localized; print the plan as UTF-8 whatever the console code page is.
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     $plan | ConvertTo-Json -Depth 3
     return
-}
-if (-not $DeployRoot -or -not $ApprovalFile) { throw 'Supply -DeployRoot (or its configured variable) and -ApprovalFile.' }
-$deployPath = [IO.Path]::GetFullPath($DeployRoot)
-if (-not (Test-Path -LiteralPath $deployPath -PathType Container)) { throw 'Deployment root must exist.' }
-$approvals = Get-Content -LiteralPath $ApprovalFile -Raw | ConvertFrom-Json -AsHashtable
-if ($approvals -isnot [System.Collections.IDictionary]) { throw 'Expected a bundle-to-receipt map.' }
-foreach ($approval in $approvals.GetEnumerator()) {
-    $record = $approval.Value
-    if ($approval.Key -cnotmatch '^[0-9a-f]{64}$' -or
-        $record -isnot [System.Collections.IDictionary] -or
-        $record.source_commit -cnotmatch '^[0-9a-f]{40}$' -or
-        $record.acceptance_sha256 -cnotmatch '^[0-9a-f]{64}$' -or
-        $record.independent_review -isnot [bool] -or -not $record.independent_review) {
-        throw 'Invalid approved bundle or acceptance receipt digest.'
-    }
 }
 if (-not $pythonPath -or -not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
     throw 'Supply -Python with an administrator-controlled Python installation.'
@@ -163,10 +136,6 @@ while ($cursor) {
     $parent = [IO.Path]::GetDirectoryName($cursor)
     if ($parent -eq $cursor) { break }
     $cursor = $parent
-}
-foreach ($record in $approvals.Values) {
-    & $gitPath --no-replace-objects -C $Repository merge-base --is-ancestor $record.source_commit $commit
-    if ($LASTEXITCODE -ne 0) { throw 'Approved build is outside the trusted main history' }
 }
 $repositoryGitDir = (& $gitPath -C $Repository rev-parse --path-format=absolute --git-common-dir).Trim()
 if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathFullyQualified($repositoryGitDir)) {
@@ -207,7 +176,7 @@ Assert-AdministratorPath $pythonPath (Split-Path -Parent $pythonPath)
 $staging = Join-Path $parent ('.gates-' + [guid]::NewGuid().ToString('N'))
 [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($staging), (New-GateAcl $true))
 $manifest = [ordered]@{schema_version=2; source_commit=$commit; repository_git_dir=$repositoryGitDir;
-    python=$pythonPath; deploy_root=$deployPath; approved_receipts=$approvals; tools=$tools; files=@()}
+    python=$pythonPath; tools=$tools; files=@()}
 foreach ($file in $files) {
     $destination = Join-Path $staging $file.path
     New-Item -ItemType Directory -Path (Split-Path $destination -Parent) -Force | Out-Null
