@@ -21,12 +21,6 @@ STATE_DIRECTORIES = {
 }
 CHECKOUT = Path(__file__).resolve().parents[1]
 STATE_CONTROLS = {"DEVENV_TEST_MODE", "DEVENV_PROTECTED_STATE_ROOTS"}
-_original_evidence_home = CHECKOUT
-
-
-def historical_evidence_home():
-    """Read existing Evidence from beside the original development state."""
-    return _original_evidence_home
 
 
 def _path_spellings(value):
@@ -95,16 +89,14 @@ class _ProtectedState:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_configure(config):
-    global _original_evidence_home
-
     original = {name: os.environ[name] for name in ("DEVENV_DEV_STATE", "LSS_DEV_STATE") if name in os.environ}
     state = original.get("DEVENV_DEV_STATE", original.get("LSS_DEV_STATE"))
-    _original_evidence_home = Path(state).parent.absolute() if state else CHECKOUT
+    evidence_home = Path(state).parent.absolute() if state else CHECKOUT
 
     private = frozenset(path for name in ("DEVENV_PRIVATE_ROOT", "LSS_PRIVATE_ROOT") if os.environ.get(name)
                         for path in _path_spellings(os.environ[name]))
     state_roots = _protected_roots()
-    roots = state_roots.union(_path_spellings(historical_evidence_home()))
+    roots = state_roots.union(_path_spellings(evidence_home))
     temp_base = tempfile.gettempdir()
     if _inside_protected(temp_base, roots):
         raise pytest.UsageError("The pytest state directory must be outside protected state")

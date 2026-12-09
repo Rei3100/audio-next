@@ -93,30 +93,6 @@ def numeric_id(value):
     return value
 
 
-def positive_number(value):
-    # The rejected value is never echoed: argparse would otherwise print it before any check runs.
-    if not re.fullmatch(r"[0-9]{1,20}", value) or not int(value):
-        raise argparse.ArgumentTypeError("Expected a positive number")
-    return int(value)
-
-
-def format_review_record(record, head):
-    """Validate design 7.3 identity/completion fields and emit the collector format."""
-    if not isinstance(record, dict):
-        raise ValueError("Invalid review record")
-    for key, size in (("base_sha", 40), ("review_head_sha", 40), ("diff_digest", 64)):
-        if not isinstance(record.get(key), str) or not re.fullmatch(r"[0-9a-f]{" + str(size) + r"}", record[key]):
-            raise ValueError("Invalid review identity")
-    if (record["review_head_sha"] != head or record.get("engine") not in ("claude", "codex")
-            or record.get("complete") is not True or not isinstance(record.get("summary"), str)
-            or not record["summary"].strip()):
-        raise ValueError("Incomplete or stale independent review")
-    if (type(record.get("findings_p0p1")) is not int or record["findings_p0p1"] < 0
-            or type(record.get("unresolved_p0p1")) is not int):
-        raise ValueError("Invalid independent review finding counts")
-    return "```dev-review-record\n" + json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n```"
-
-
 def main(argv=None, *, runner=run):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--dry-run", action="store_true")
@@ -125,13 +101,11 @@ def main(argv=None, *, runner=run):
     pr = sub.add_parser("pr-create", allow_abbrev=False)
     pr.add_argument("--title", required=True)
     pr.add_argument("--body-file", type=Path, required=True)
-    pr.add_argument("--draft", action="store_true")
     p = sub.add_parser("issue-create", allow_abbrev=False)
     p.add_argument("--title", required=True)
     p.add_argument("--body-file", type=Path, required=True)
     p.add_argument("--label", action="append", default=[])
-    for name in ("issue-comment", "issue-close", "issue-edit", "pr-comment",
-                 "pr-ready", "pr-draft", "pr-close"):
+    for name in ("issue-comment", "issue-close", "issue-edit", "pr-comment", "pr-close"):
         p = sub.add_parser(name, allow_abbrev=False)
         p.add_argument("--issue" if name.startswith("issue-") else "--pr",
                        type=numeric_id, required=True)
@@ -146,18 +120,7 @@ def main(argv=None, *, runner=run):
             p.add_argument("--remove-label", action="append", default=[])
     p = sub.add_parser("comment-delete", allow_abbrev=False)
     p.add_argument("--comment-id", type=numeric_id, required=True)
-    for name in ("thread-reply", "thread-resolve", "review-record"):
-        p = sub.add_parser(name, allow_abbrev=False)
-        p.add_argument("--reason-file", type=Path, required=True)
-        if name == "review-record":
-            p.add_argument("--pr", type=positive_number, required=True)
-        else:
-            p.add_argument("--thread", required=True)
-    p = sub.add_parser("thread-list", allow_abbrev=False)
-    p.add_argument("--pr", type=positive_number, required=True)
     sub.add_parser("push", allow_abbrev=False)
-    p = sub.add_parser("ci-rerun", allow_abbrev=False)
-    p.add_argument("--run-id", type=positive_number, required=True)
     args = parser.parse_args(argv)
     git_token = None
     try:
@@ -269,8 +232,6 @@ def main(argv=None, *, runner=run):
         elif args.operation == "pr-create":
             parts = ["gh", "pr", "create", "--repo", REPOSITORY, "--base", "main",
                      "--head", branch, "--title", args.title, "--body-file", "-"]
-            if args.draft:
-                parts.append("--draft")
             outgoing(parts, body(args.body_file))
         elif args.operation == "issue-create":
             parts = ["gh", "issue", "create", "--repo", REPOSITORY,
@@ -291,7 +252,7 @@ def main(argv=None, *, runner=run):
             labels(parts, "--add-label", args.add_label)
             labels(parts, "--remove-label", args.remove_label)
             outgoing(parts)
-        elif args.operation in ("pr-ready", "pr-draft", "pr-close", "issue-close"):
+        elif args.operation in ("pr-close", "issue-close"):
             kind = "issue" if args.operation == "issue-close" else "pr"
             number = args.issue if kind == "issue" else args.pr
             if kind == "pr":
@@ -301,147 +262,11 @@ def main(argv=None, *, runner=run):
                     raise ValueError("PR does not belong to assigned branch")
             else:
                 issue_target = number
-            if args.operation in ("pr-close", "issue-close"):
-                outgoing(["gh", kind, "comment", number, "--repo", REPOSITORY,
-                          "--body-file", "-"], body(args.reason_file))
-                outgoing(["gh", kind, "close", number, "--repo", REPOSITORY])
-            else:
-                parts = ["gh", "pr", "ready", number, "--repo", REPOSITORY]
-                if args.operation == "pr-draft":
-                    parts.append("--undo")
-                outgoing(parts)
+            outgoing(["gh", kind, "comment", number, "--repo", REPOSITORY, "--body-file", "-"], body(args.reason_file))
+            outgoing(["gh", kind, "close", number, "--repo", REPOSITORY])
         elif args.operation == "comment-delete":
             outgoing(["gh", "api", "--method", "DELETE",
                       "repos/" + REPOSITORY + "/issues/comments/" + args.comment_id])
-        elif args.operation == "thread-list":
-            # Read only: lists the assigned branch's review threads so they can be answered and resolved.
-            # Comment text is data written by others; it is printed, never acted on. Nothing is printed unless
-            # the listing is complete; each value that fails the publication checks is withheld.
-            if args.pr <= 0:
-                raise ValueError("Invalid pull request")
-            info = json.loads(invoke(["gh", "pr", "view", str(args.pr), "--repo", "github.com/" + REPOSITORY,
-                                      "--json", "headRefOid,headRefName,isCrossRepository"], cwd=repo).stdout)
-            if info != {"headRefOid": head, "headRefName": branch, "isCrossRepository": False}:
-                raise ValueError("PR does not belong to assigned branch")
-            owner, name = REPOSITORY.split("/")
-            query = ("query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,"
-                     "name:$name){pullRequest(number:$number){headRefOid headRefName isCrossRepository "
-                     "reviewThreads(first:50,after:$cursor){nodes{id isResolved isOutdated path line "
-                     "comments(first:50){nodes{author{login} body} pageInfo{hasNextPage}}}"
-                     "pageInfo{hasNextPage endCursor}}}}}")
-            rows, cursor, seen = [], None, set()
-            for _ in range(100):
-                parts = ["gh", "api", "graphql", "--hostname", "github.com", "-f", "query=" + query,
-                         "-f", "owner=" + owner, "-f", "name=" + name, "-F", "number=" + str(args.pr)]
-                if cursor:
-                    parts += ["-f", "cursor=" + cursor]
-                pull = json.loads(invoke(parts, cwd=repo).stdout)["data"]["repository"]["pullRequest"]
-                if (pull["headRefOid"], pull["headRefName"], pull["isCrossRepository"]) != (head, branch, False):
-                    raise ValueError("PR changed or does not belong to assigned branch")
-                threads = pull["reviewThreads"]
-                for node in threads["nodes"]:
-                    comments = []
-                    for comment in node["comments"]["nodes"]:
-                        text = comment["body"]
-                        comments.append({"author": (comment.get("author") or {}).get("login"),
-                                         "body": text, "truncated": isinstance(text, str) and len(text) > 4000})
-                    rows.append({"thread": node["id"], "isResolved": node["isResolved"],
-                                 "isOutdated": node["isOutdated"], "path": node["path"], "line": node["line"],
-                                 "comments": comments,
-                                 "more_comments": node["comments"]["pageInfo"]["hasNextPage"]})
-                if not threads["pageInfo"]["hasNextPage"]:
-                    def shown(value):
-                        # A printed value carries no backslash, so its JSON line decodes to exactly the text that
-                        # was checked: no escape (of any kind or depth) can turn into something else when read.
-                        return value.replace("\\", "\u2216") if isinstance(value, str) else None
-
-                    def clean(value):
-                        # Both the original value (as text and with escapes resolved) and the printed form pass.
-                        if not isinstance(value, str):
-                            return False
-                        check = guard.Reporter(reporter.literals)
-                        check.text("<incoming>", value)
-                        check.content("<incoming>", value.encode("utf-8"))
-                        check.text("<incoming>", shown(value))
-                        return not check.findings
-                    lines = []
-                    for row in rows:
-                        # Structure is not text: anything other than the expected types stops the listing.
-                        if (not re.fullmatch(r"PRRT_[A-Za-z0-9_=-]{1,200}", str(row["thread"]))
-                                or not isinstance(row["thread"], str) or not clean(row["thread"])
-                                or any(type(row[k]) is not bool for k in ("isResolved", "isOutdated",
-                                                                         "more_comments"))
-                                or not (row["line"] is None or type(row["line"]) is int)
-                                or (row["line"] is not None and not clean(str(row["line"])))):
-                            raise ValueError("Unexpected review thread data")
-                        # A value that fails the publication checks is withheld, not printed. The thread id,
-                        # state and line still print, so the thread can be found, answered and resolved.
-                        if clean(row["path"]):
-                            row["path"] = shown(row["path"])
-                        else:
-                            row["path"], row["path_withheld"] = None, True
-                        for comment in row["comments"]:
-                            if clean(comment["author"]):
-                                comment["author"] = shown(comment["author"])
-                            else:
-                                comment["author"], comment["author_withheld"] = None, True
-                            text = comment["body"]
-                            printed = shown(text)[:4000] if isinstance(text, str) else None
-                            if clean(text) and clean(printed):
-                                comment["body"] = printed
-                            else:
-                                # Nothing derived from withheld text (not even its length) is printed.
-                                del comment["truncated"]
-                                comment["body"], comment["body_withheld"] = None, True
-                        # ASCII: any console code page can write it; its only backslashes are JSON's own escapes.
-                        lines.append(json.dumps(row, ensure_ascii=True))
-                    for line in lines:
-                        print(line)
-                    return 0
-                cursor = threads["pageInfo"]["endCursor"]
-                if not cursor or cursor in seen:
-                    raise ValueError("Invalid review thread cursor")
-                seen.add(cursor)
-            raise ValueError("Too many review threads")
-        elif args.operation == "ci-rerun":
-            if args.run_id <= 0:
-                raise ValueError("Invalid run")
-            info = json.loads(invoke(["gh", "run", "view", str(args.run_id), "--repo", REPOSITORY,
-                                      "--json", "headSha,headBranch,event"], cwd=repo).stdout)
-            if info != {"headSha": head, "headBranch": branch, "event": "pull_request"}:
-                raise ValueError("Run does not belong to current HEAD")
-            outgoing(["gh", "run", "rerun", str(args.run_id), "--repo", REPOSITORY])
-        else:
-            text = body(args.reason_file)
-            if args.operation == "review-record":
-                record = json.loads(text)
-                text = format_review_record(record, head)
-                if args.pr <= 0:
-                    raise ValueError("Stale review record")
-                info = json.loads(invoke(["gh", "pr", "view", str(args.pr), "--repo", REPOSITORY,
-                                          "--json", "headRefOid,headRefName,isCrossRepository"], cwd=repo).stdout)
-                if info != {"headRefOid": head, "headRefName": branch, "isCrossRepository": False}:
-                    raise ValueError("PR does not belong to assigned branch")
-                outgoing(["gh", "pr", "comment", str(args.pr), "--repo", REPOSITORY,
-                          "--body-file", "-"], text)
-            else:
-                if not re.fullmatch(r"PRRT_[A-Za-z0-9_=-]+", args.thread):
-                    raise ValueError("Invalid thread")
-                query = ('query($id:ID!){node(id:$id){... on PullRequestReviewThread{'
-                         'pullRequest{headRefOid headRefName repository{nameWithOwner}}}}}')
-                info = json.loads(invoke(["gh", "api", "graphql", "-f", "query=" + query,
-                                          "-f", "id=" + args.thread], cwd=repo).stdout)
-                pr_info = info["data"]["node"]["pullRequest"]
-                if (pr_info["repository"]["nameWithOwner"] != REPOSITORY or
-                        pr_info["headRefOid"] != head or pr_info["headRefName"] != branch):
-                    raise ValueError("Thread belongs to another repository or HEAD")
-                query = ('mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply('
-                         'input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}')
-                payload = json.dumps({"query": query, "variables": {"id": args.thread, "body": text}})
-                outgoing(["gh", "api", "graphql", "--input", "-"], payload)
-                if args.operation == "thread-resolve":
-                    query = ('mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id}}}')
-                    outgoing(["gh", "api", "graphql", "-f", "query=" + query, "-f", "id=" + args.thread])
         if reporter.findings:
             raise ValueError("Outgoing text rejected")
         if issue_target is not None:
@@ -456,12 +281,10 @@ def main(argv=None, *, runner=run):
                     print(result.stdout, end="")
         return 0
     except (KeyError, TypeError, OSError, ValueError, guard.GuardError, subprocess.SubprocessError) as error:
-        # A listing keeps stdout for thread lines only.
         reason = (str(error) if isinstance(error, (guard.ToolVerificationError, guard.MissingEnvironmentError,
                                                    guard.protected_env.ConflictError))
                   else "Repository, identity, guard or command check failed")
-        print(json.dumps({"result": "BLOCK", "reason": reason}),
-              file=sys.stderr if getattr(args, "operation", None) == "thread-list" else sys.stdout)
+        print(json.dumps({"result": "BLOCK", "reason": reason}))
         return 1
     finally:
         if git_token is not None:
